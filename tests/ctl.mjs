@@ -22,6 +22,9 @@ try {
   await ctl.click('#ctMain'); await tv.waitForFunction(() => window.__AR.G.S.phase === 'question', null, {timeout: 10000});
   await ctl.waitForFunction(() => document.querySelector('#ctAns').textContent.length > 2);   // teacher sees the answer
   await ctl.waitForFunction(() => document.querySelectorAll('#ctOpts .opt').length === 4 && document.querySelectorAll('#ctOpts .opt.ok').length === 1);   // options with the right one marked
+  // Pause / Resume work (done early: once both bots have answered the question is over and Pause does nothing)
+  await ctl.click('#ctPause'); await tv.waitForFunction(() => window.__AR.G.S.paused);
+  await ctl.click('#ctPause'); await tv.waitForFunction(() => !window.__AR.G.S.paused);
   // bots answer: the teacher sees each player's answer, time and the count per option
   await ctl.waitForFunction(() => document.querySelector('#ctPl .ans.y, #ctPl .ans.n'), null, {timeout: 45000});
   // the camera buttons live on the student tab only; the teacher tab has none
@@ -35,7 +38,6 @@ try {
   const order = await ctl.evaluate(() => [...document.querySelectorAll('#ctPl .plr .ans')].map(e => e.textContent.match(/· ([\d.]+)s/)).filter(Boolean).map(m => +m[1]));
   assert.deepEqual(order, [...order].sort((x, y) => x - y), 'answers listed fastest first: ' + order);
   await ctl.click('#ctAuto'); await tv.waitForFunction(() => window.__AR.G.P.autoNext === true);
-  await ctl.click('#ctPause'); await tv.waitForFunction(() => window.__AR.G.S.paused);
   // live setting: theme + language change from the teacher tab reach the TV
   await ctl.click('#ctSet'); await ctl.click('#setTabs .btn:nth-child(4)'); await ctl.click('#setPane .seg .btn:nth-child(3)');
   await tv.waitForFunction(() => document.body.dataset.theme === 'night');

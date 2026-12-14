@@ -33,23 +33,41 @@ function top() {
   $('#phName').textContent = PH.name || 'Answer Regatta';
   $('#phRank').textContent = PH.rank ? `#${PH.rank}/${PH.of}` : '';
 }
-function me(m) { if (m.boat) { PH.boat = m.boat; LS.set(BKEY, m.boat); } if (m.taken) PH.taken = m.taken; if ('garage' in m) PH.garage = m.garage; if ('art' in m) ART.img = m.art; if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('item' in m) setItem(m.item); top(); }
+function me(m) { if (m.boat) { PH.boat = m.boat; LS.set(BKEY, m.boat); } if (m.taken) PH.taken = m.taken; if ('garage' in m) PH.garage = m.garage; if ('art' in m) ART.img = m.art; if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('mates' in m) PH.mates = m.mates || []; if ('item' in m) setItem(m.item); top(); }
 function setItem(it) {
   const had = PH.item; PH.item = it || null;
   const b = $('#phItem'); b.classList.toggle('none', !PH.item);
   $('#phItemI').textContent = PH.item ? ITEMS[PH.item].icon : '🎁';
   $('#phItemT').innerHTML = PH.item ? `${esc(t(PH.item))} · ${esc(t('pItem'))}<small>${esc(t('d' + PH.item[0].toUpperCase() + PH.item.slice(1)))}</small>` : esc(t('pNoItem'));
   if (PH.item && !had) { snd('item'); vib([40, 30, 40, 30, 120]); PH.kept = false; }
-  if (!PH.item) $('#phChoice').classList.add('hide');
+  if (!PH.item) { $('#phChoice').classList.add('hide'); $('#phTarget').classList.add('hide'); }
 }
 const esc = x => String(x).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+/** use the held item; rocket / mine first ask who to aim at */
+function useItem() {
+  if (!PH.item) return;
+  snd('tap'); vib(60);
+  if ((PH.item === 'rocket' || PH.item === 'mine') && PH.mates && PH.mates.length) return pickTarget();
+  send({t: 'use'});
+}
+function pickTarget() {
+  const it = PH.item, mates = PH.mates, auto = mates.find(x => x.auto), box = $('#tgList'); box.innerHTML = '';
+  $('#tgI').textContent = ITEMS[it].icon; $('#tgT').textContent = t('tgAim');
+  const go = pid => { snd('tap'); vib(60); $('#phTarget').classList.add('hide'); send(pid ? {t: 'use', target: pid} : {t: 'use'}); };
+  const a = el('button', {class: 'tg-row tg-auto', html: `<span class="tg-dot">🎯</span><b>${esc(t('tgAuto'))}</b><small>${esc(auto ? auto.name : (it === 'rocket' ? t('tgBoost') : ''))}</small>`}); a.onclick = () => go(null); box.append(a);
+  for (const x of mates) {
+    const r = el('button', {class: 'tg-row' + (x.auto ? ' def' : ''), html: `<span class="tg-dot" style="background:${esc(x.color)}"></span><b>${esc(x.name)}</b><small>#${x.rank}${x.shield ? ' 🛡' : ''}</small>`});
+    r.onclick = () => go(x.pid); box.append(r);
+  }
+  $('#phTarget').classList.remove('hide');
+}
 /** after answering: ask whether to use the item now or keep it */
 function choose() {
   if (!PH.item || PH.kept || PH.paused === 'x') return;
   const it = PH.item; $('#pcI').textContent = ITEMS[it].icon; $('#pcN').textContent = t(it); $('#pcD').textContent = t('d' + it[0].toUpperCase() + it.slice(1));
   $('#pcUse').textContent = t('pUse'); $('#pcKeep').textContent = t('pKeep'); $('#phChoice').classList.remove('hide');
 }
-function texts() { $('#phGar').textContent = '🛠 ' + t('pGarage'); $('#gvDone').textContent = t('gDone'); GV.texts(); $('#phNameIn').placeholder = t('pName'); $('#phGo').textContent = t('pJoin'); setItem(PH.item); }
+function texts() { $('#tgCancel').textContent = t('tgBack'); $('#phGar').textContent = '🛠 ' + t('pGarage'); $('#gvDone').textContent = t('gDone'); GV.texts(); $('#phNameIn').placeholder = t('pName'); $('#phGo').textContent = t('pJoin'); setItem(PH.item); }
 
 /* ---------- connection ---------- */
 function connect() {
@@ -92,7 +110,7 @@ function onMsg(m) {
     case 'pause': PH.paused = m.on; if (!m.on) { PH.deadline = performance.now() + m.remain; } $('#phQm').textContent = m.on ? t('pPaused') : (PH.locked ? t('pSent') : ''); break;
     case 'res': me(m); result(m); setTimeout(choose, 900); break;
     case 'pos': me(m); if (!$('#phWait').classList.contains('hide')) wait(false); break;
-    case 'item': setItem(m.item); break;
+    case 'item': if ('mates' in m) PH.mates = m.mates || []; setItem(m.item); break;
     case 'hit': vib([200, 80, 200]); snd('bad'); break;
     case 'end': me(m); end(m); break;
     case 'full': show('phConnect'); $('.spin').classList.add('hide'); $('#phConnMsg').textContent = 'The race is full (15 boats).'; break;
@@ -187,9 +205,10 @@ export function initPhone() {
   $('#phGar').onclick = () => { snd('tap'); GV.open(PH.boat, PH.taken, cfg => { PH.boat = cfg; LS.set(BKEY, cfg); send({t: 'boat', boat: cfg}); }); };
   $('#gvDone').onclick = () => GV.close();
   $('#gvDice').onclick = () => GV.dice();
-  $('#pcUse').onclick = () => { $('#phChoice').classList.add('hide'); if (PH.item) { snd('tap'); vib(60); send({t: 'use'}); } };
+  $('#pcUse').onclick = () => { $('#phChoice').classList.add('hide'); useItem(); };
   $('#pcKeep').onclick = () => { PH.kept = true; $('#phChoice').classList.add('hide'); };
-  $('#phItem').onclick = () => { if (!PH.item) return; snd('tap'); vib(60); send({t: 'use'}); };
+  $('#phItem').onclick = () => useItem();
+  $('#tgCancel').onclick = () => { snd('tap'); $('#phTarget').classList.add('hide'); };
   addEventListener('resize', () => { if (PH.q) fit(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && (!PH.conn || !PH.conn.open) && !PH.kicked) connect(); });
   connect(); requestAnimationFrame(timer);

@@ -124,7 +124,13 @@ export function qPayload(pid) {
     opts: q.typed ? [] : perm.map(i => [i, q.opts[i]]), remain: remaining(), paused: s.paused, ...meFor(pid)};
 }
 export function remaining() { const s = S(); return s.paused ? s.pausedLeft : Math.max(0, s.qDur - (now() - s.qStart)); }
-export function meFor(pid) { const p = S().players[pid]; return p ? {rank: rankOf(pid), of: Object.keys(S().players).length, color: UI.color(p), boat: p.boat, taken: takenColors(pid), garage: P().garage !== false, art: P().boatImg !== false, lane: p.lane, item: p.item, name: p.name} : {}; }
+export function meFor(pid) { const p = S().players[pid]; return p ? {rank: rankOf(pid), of: Object.keys(S().players).length, color: UI.color(p), boat: p.boat, taken: takenColors(pid), garage: P().garage !== false, art: P().boatImg !== false, lane: p.lane, item: p.item, name: p.name, mates: matesFor(pid)} : {}; }
+/** other players a phone may aim at: best place first; `auto` = who the item would hit by default */
+function matesFor(pid) {
+  const s = S(), r = ranking(), it = s.players[pid] && s.players[pid].item; if (it !== 'rocket' && it !== 'mine') return [];
+  const auto = it === 'rocket' ? nearest(pid, true) : (nearest(pid, false) || nearest(pid, true));
+  return r.filter(id => id !== pid && s.players[id]).map(id => ({pid: id, name: s.players[id].name, color: UI.color(s.players[id]), rank: r.indexOf(id) + 1, auto: id === auto, shield: s.players[id].shield >= 0}));
+}
 
 export function onAnswer(pid, qi, c, text) {
   const s = S(), p = s.players[pid];
@@ -163,7 +169,7 @@ export function undo() {
   for (const [pid, p] of Object.entries(o.players)) if (s.players[pid]) Object.assign(s.players[pid], {prog: p.prog, item: p.item, shield: p.shield, correct: p.correct, last: p.last});
   s.qi = o.qi; s.hard = o.hard; s.perm = o.perm; s.phase = 'question'; s.ans = {}; s.qStart = now(); s.qDur = P().qTime * 1000; s.paused = true; s.pausedLeft = s.qDur; s.winner = null;
   SCENE.clearFx();
-  for (const [pid, p] of Object.entries(s.players)) { SCENE.moveTo(pid, p.prog, 'hit', 800); SCENE.shield(pid, p.shield >= 0); sendTo(pid, {t: 'item', item: p.item}); sendTo(pid, qPayload(pid)); }
+  for (const [pid, p] of Object.entries(s.players)) { SCENE.moveTo(pid, p.prog, 'hit', 800); SCENE.shield(pid, p.shield >= 0); sendTo(pid, {t: 'item', item: p.item, mates: matesFor(pid)}); sendTo(pid, qPayload(pid)); }
   SCENE.itemBox(s.hard); UI.hideWinner(); UI.renderAll(); refreshTags(); saveS();
 }
 const pickItem = () => {
@@ -218,14 +224,15 @@ function nearest(pid, ahead) {
   return ahead ? cands[cands.length - 1] : cands[0];   // the one right in front / right behind
   void me;
 }
-export async function useItem(pid) {
+export async function useItem(pid, pick) {
   const s = S(), p = s.players[pid]; if (!p || !p.item || !inPlay()) return;
   const it = p.item; p.item = null; sendTo(pid, {t: 'item', item: null}); refreshTags();
   const g = s.gen;
   if (it === 'shield') {
     p.shield = s.qi + Math.max(1, P().shieldQs); SCENE.shield(pid, true); AU.play('shield'); UI.itemFx('shield', p.name, '', UI.color(p)); UI.feed(`${ITEMS.shield.icon} ${p.name}`, UI.color(p)); saveS(); return;
   }
-  let target = it === 'rocket' ? nearest(pid, true) : (nearest(pid, false) || nearest(pid, true));
+  const chosen = pick && pick !== pid && s.players[pick] ? pick : null;   // picked on the phone; else the old rule
+  let target = chosen || (it === 'rocket' ? nearest(pid, true) : (nearest(pid, false) || nearest(pid, true)));
   if (it === 'rocket' && !target) {   // leader: rocket becomes a boost
     UI.itemFx('rocket', p.name, '', UI.color(p)); p.prog += .45; SCENE.moveTo(pid, p.prog, 'boost', 1400); SCENE.rocketBoost(pid, 1400); AU.play('rocket');
     UI.feed(`${ITEMS.rocket.icon} ${p.name} ⚡`, UI.color(p)); setTimeout(afterMove, 1500); return;
