@@ -13,6 +13,7 @@ import {launchTwoScreens} from './twoscreen.js';
 import * as E from './engine.js';
 import {UI, computeK, applySizes, phoneLink} from './ui.js';
 import {startHost, kick} from './net.js';
+import {fbBase} from '../net/firebase-relay.js';
 import {openSettings, buildSettings, setSettingsHooks, openSize, showHowto, makeDraggable} from './settings.js';
 
 const IS_TV = URLP.get('tv') === '1';
@@ -122,6 +123,9 @@ function onStorage(e) {
 
 export async function initHost() {
   const P = G.P;
+  // a link with ?fb=<database host> sets up Firebase on this browser (settings are per browser, so a second computer needs it once)
+  const fbq = URLP.get('fb');
+  if (fbq && fbBase(fbq) && P.fbUrl !== fbBase(fbq)) { P.fbUrl = fbBase(fbq); saveP(); }
   document.body.dataset.mode = 'host'; if (IS_TV) document.body.classList.add('tv');
   setLang(P.lang); computeK(); applySizes(); document.body.dataset.theme = P.theme;
   G.S = loadSession(); reloadBank();

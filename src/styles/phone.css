@@ -63,3 +63,14 @@ body[data-mode="phone"] #kk-wm { display: none !important; }
 #pcI { font-size: 4.2em; line-height: 1.1; } #pcN { display: block; font-size: 1.6em; } #pcD { margin: .3em 0 .8em; font-size: 1.1em; color: #ffe9a8; }
 .pc-b { display: grid; gap: .5em; } .pc-b .btn { font-size: 1.25em; min-height: 2.8em; }
 #phItem small { display: block; font-size: .6em; font-weight: 700; opacity: .95; }
+
+#phTarget { position: fixed; inset: 0; z-index: 21; display: grid; place-items: center; background: #000b; padding: .8em; }
+#phTarget.hide { display: none; }
+.tg-card { width: min(100%, 24em); max-height: 100%; display: flex; flex-direction: column; gap: .5em; background: linear-gradient(#1b4f8a, #0c2a52); border: .15em solid #ffd23a; border-radius: 1em; padding: .8em; box-shadow: 0 0 2em #ffb000aa; }
+.tg-h { display: flex; align-items: center; justify-content: center; gap: .5em; font-size: 1.3em; } #tgI { font-size: 1.6em; }
+#tgList { display: grid; gap: .4em; overflow-y: auto; min-height: 0; }
+.tg-row { display: flex; align-items: center; gap: .6em; min-height: 2.9em; padding: .3em .7em; border: .12em solid #ffffff55; border-radius: .7em; background: #0a2347; color: #fff; font: inherit; font-size: 1.1em; text-align: left; }
+.tg-row b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tg-row small { font-size: .8em; color: #ffe9a8; font-weight: 700; }
+.tg-row.def { border-color: #ffd23a; } .tg-auto { background: #14407a; border-color: #ffd23a; }
+.tg-dot { width: 1.5em; height: 1.5em; border-radius: 50%; border: .12em solid #fff; display: grid; place-items: center; font-size: .9em; flex: none; }
+#tgCancel { font-size: 1.1em; min-height: 2.6em; }
