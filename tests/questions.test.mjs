@@ -32,3 +32,11 @@ test('CSV export round-trips', () => {
   const b = parseBank(bankToCSV(a)).qs;
   assert.deepEqual(b.map(q => [q.q, q.opts[0], q.hard, !!q.typed]), a.map(q => [q.q, q.opts[0], q.hard, !!q.typed]));
 });
+
+import {cleanBoat, boatKey, BOAT_TYPES} from '../src/js/core/garage.js';
+test('cleanBoat whitelists every field', () => {
+  const b = cleanBoat({type: '<script>', c1: 'red', c2: 5, bow: {}, top: 'sail', flag: 'nope', hat: null, back: 'twin', trail: 'rainbow', extra: 1});
+  assert.equal(b.type, 'speed'); assert.equal(b.top, 'sail'); assert.equal(b.back, 'twin'); assert.equal(b.trail, 'rainbow');
+  assert.equal(b.extra, undefined); assert.ok(BOAT_TYPES.includes(b.type));
+  assert.equal(boatKey(cleanBoat(null)), boatKey(cleanBoat({})));
+});

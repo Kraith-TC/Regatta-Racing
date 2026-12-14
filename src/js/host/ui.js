@@ -40,7 +40,7 @@ export function applySizes() {
 }
 
 export const UI = {
-  color: p => BOAT_COLORS[p.lane % BOAT_COLORS.length],
+  color: p => p.boat?.c1 || BOAT_COLORS[p.lane % BOAT_COLORS.length],
   _fitQ: 0,
   renderAll() {
     if (!S()) return;

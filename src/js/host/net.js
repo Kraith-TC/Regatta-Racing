@@ -54,7 +54,7 @@ function onMsg(conn, m) {
   const S = G.S;
   if (m.t === 'join') {
     const pid = String(m.pid || '').slice(0, 40); if (!pid) return;
-    const p = E.addPlayer(pid, cleanName(m.name) || 'Sailor');
+    const p = E.addPlayer(pid, cleanName(m.name) || 'Sailor', false, m.boat);
     if (!p) { conn.send({t: 'full'}); return; }
     const old = G.NET.conns.get(pid); if (old && old !== conn) { try { old.close(); } catch (e) {} }
     conn._pid = pid; G.NET.conns.set(pid, conn);
@@ -62,6 +62,8 @@ function onMsg(conn, m) {
     conn.send({t: 'welcome', pid, sid: S.sid, ...E.meFor(pid), phase: S.phase});
     sendCurrent(pid);
     E.syncScene(); UI.renderAll(); saveS();
+  } else if (m.t === 'boat') {
+    if (E.setBoat(conn._pid, m.boat)) conn.send({t: 'welcome', pid: conn._pid, sid: G.S.sid, ...E.meFor(conn._pid), phase: G.S.phase});
   } else if (m.t === 'rename') {
     const p = S.players[conn._pid], nm = cleanName(m.name); if (!p || !nm || S.phase !== 'lobby') return;
     p.name = nm; conn.send({t: 'welcome', pid: conn._pid, sid: S.sid, ...E.meFor(conn._pid), phase: S.phase}); E.syncScene(); UI.renderAll(); saveS();

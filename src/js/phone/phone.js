@@ -6,11 +6,13 @@ import {$, $$, el, fitText, clamp, mkCode} from '../core/util.js';
 import {t, setLang} from '../core/i18n.js';
 import {LS} from '../core/storage.js';
 import {ITEMS, GAME} from '../core/config.js';
+import {GV} from './garage-ui.js';
 import {URLP, phonePeer, phoneConnect} from '../net/transport.js';
 
 const ROOM = (URLP.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const KEY = GAME + '_phone_' + ROOM;
-const PH = {peer: null, conn: null, pid: null, name: '', color: '#3db8ff', rank: 0, of: 0, q: null, deadline: 0, dur: 1, locked: false, paused: false, item: null, kicked: false, ctx: null};
+const BKEY = GAME + '_boat';
+const PH = {boat: null, taken: [], garage: true, peer: null, conn: null, pid: null, name: '', color: '#3db8ff', rank: 0, of: 0, q: null, deadline: 0, dur: 1, locked: false, paused: false, item: null, kicked: false, ctx: null};
 const SCR = ['phConnect', 'phJoin', 'phWait', 'phQ', 'phRes', 'phEnd'];
 function show(id) { SCR.forEach(s => $('#' + s).classList.toggle('hide', s !== id)); $('#phItem').classList.toggle('hide', !PH.pid || id === 'phJoin' || id === 'phConnect' || id === 'phEnd'); }
 function snd(kind) {
@@ -30,7 +32,7 @@ function top() {
   $('#phName').textContent = PH.name || 'Answer Regatta';
   $('#phRank').textContent = PH.rank ? `#${PH.rank}/${PH.of}` : '';
 }
-function me(m) { if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('item' in m) setItem(m.item); top(); }
+function me(m) { if (m.boat) { PH.boat = m.boat; LS.set(BKEY, m.boat); } if (m.taken) PH.taken = m.taken; if ('garage' in m) PH.garage = m.garage; if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('item' in m) setItem(m.item); top(); }
 function setItem(it) {
   const had = PH.item; PH.item = it || null;
   const b = $('#phItem'); b.classList.toggle('none', !PH.item);
@@ -38,7 +40,7 @@ function setItem(it) {
   $('#phItemT').textContent = PH.item ? `${t(PH.item)} · ${t('pItem')}` : t('pNoItem');
   if (PH.item && !had) { snd('item'); vib([40, 30, 40, 30, 120]); }
 }
-function texts() { $('#phNameIn').placeholder = t('pName'); $('#phGo').textContent = t('pJoin'); setItem(PH.item); }
+function texts() { $('#phGar').textContent = '🛠 ' + t('pGarage'); $('#gvDone').textContent = t('gDone'); GV.texts(); $('#phNameIn').placeholder = t('pName'); $('#phGo').textContent = t('pJoin'); setItem(PH.item); }
 
 /* ---------- connection ---------- */
 function connect() {
@@ -69,12 +71,12 @@ function onMsg(m) {
   switch (m.t) {
     case 'hello': {
       const saved = LS.get(KEY, null);
-      if (saved && saved.pid && saved.sid === m.sid) { PH.pid = saved.pid; PH.name = saved.name; send({t: 'join', pid: PH.pid, name: PH.name}); }
+      if (saved && saved.pid && saved.sid === m.sid) { PH.pid = saved.pid; PH.name = saved.name; send({t: 'join', pid: PH.pid, name: PH.name, boat: LS.get(BKEY, null)}); }
       else { if (saved) LS.del(KEY); show('phJoin'); top(); }
       break;
     }
     case 'reset': LS.del(KEY); Object.assign(PH, {pid: null, name: '', rank: 0, q: null}); setItem(null); $('#phNameIn').value = ''; show('phJoin'); top(); break;
-    case 'welcome': PH.pid = m.pid; me(m); LS.set(KEY, {pid: PH.pid, name: PH.name, sid: m.sid}); wait(m.phase === 'lobby'); break;
+    case 'welcome': PH.pid = m.pid; me(m); GV.update(m.boat, m.taken); LS.set(KEY, {pid: PH.pid, name: PH.name, sid: m.sid}); wait(m.phase === 'lobby'); break;
     case 'wait': me(m); wait(m.lobby); break;
     case 'q': me(m); question(m); break;
     case 'ack': $('#phQm').textContent = '✔ ' + t('pSent'); break;
@@ -98,6 +100,7 @@ function wait(lobby) {
     const i = el('input', {class: 'ph-in', value: PH.name, maxlength: 16});
     r.append(i, el('button', {class: 'btn', text: '✔', onclick: () => { const n = i.value.replace(/\s+/g, ' ').trim().slice(0, 16); if (n) send({t: 'rename', name: n}); }}));
   }
+  $('#phGar').classList.toggle('hide', !(lobby && PH.garage));
   show('phWait');
 }
 function question(m) {
@@ -169,9 +172,12 @@ export function initPhone() {
     if (!n) { $('#phNameIn').focus(); $('#phNameIn').style.borderColor = '#ff4d5e'; return; }
     snd('tap'); PH.name = n; PH.pid = PH.pid || ('p_' + mkCode(10));
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
-    send({t: 'join', pid: PH.pid, name: n});
+    send({t: 'join', pid: PH.pid, name: n, boat: LS.get(BKEY, null)});
   };
   $('#phNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#phGo').click(); });
+  $('#phGar').onclick = () => { snd('tap'); GV.open(PH.boat, PH.taken, cfg => { PH.boat = cfg; LS.set(BKEY, cfg); send({t: 'boat', boat: cfg}); }); };
+  $('#gvDone').onclick = () => GV.close();
+  $('#gvDice').onclick = () => GV.dice();
   $('#phItem').onclick = () => { if (!PH.item) return; snd('tap'); vib(60); send({t: 'use'}); };
   addEventListener('resize', () => { if (PH.q) fit(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && (!PH.conn || !PH.conn.open) && !PH.kicked) connect(); });

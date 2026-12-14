@@ -6,7 +6,8 @@
    everyone who answers it correctly gets an item (shield / rocket / banana).
    ============================================================ */
 import {G, saveS, freshState, ranking, rankOf, freeLane, laneOrder} from './state.js';
-import {ITEMS, AVATARS, MAX_PLAYERS} from '../core/config.js';
+import {ITEMS, AVATARS, MAX_PLAYERS, BOAT_COLORS} from '../core/config.js';
+import {cleanBoat, randomBoat} from '../core/garage.js';
 import {typedOk} from '../core/questions.js';
 import {shuffle, mkCode, rnd, clamp} from '../core/util.js';
 import {AU} from '../core/audio.js';
@@ -27,12 +28,25 @@ export function activeIds() { return Object.keys(S().players); }
 export function onlineIds() { return Object.entries(S().players).filter(([, p]) => p.online).map(([id]) => id); }
 
 /* ---------- players ---------- */
-export function addPlayer(pid, name, bot = false) {
+/** main colours already used by other boats */
+export const takenColors = except => Object.entries(S().players).filter(([id, q]) => id !== except && q.boat).map(([, q]) => q.boat.c1);
+/** sanitise a boat config from a phone and make sure its main colour is unique in this race */
+export function fitBoat(pid, cfg) {
+  const b = cleanBoat(cfg), used = takenColors(pid);
+  if (used.includes(b.c1)) b.c1 = BOAT_COLORS.find(c => !used.includes(c)) || b.c1;
+  return b;
+}
+export function setBoat(pid, cfg) {
+  const p = S().players[pid]; if (!p || S().phase !== 'lobby' || P().garage === false) return false;
+  p.boat = fitBoat(pid, cfg); syncScene(); UI.renderAll(); saveS(); return true;
+}
+export function addPlayer(pid, name, bot = false, boat = null) {
   const s = S(); let p = s.players[pid];
-  if (p) { p.name = name; p.online = true; return p; }
+  if (p) { p.name = name; p.online = true; if (boat && s.phase === 'lobby' && P().garage !== false) p.boat = fitBoat(pid, boat); return p; }
   if (Object.keys(s.players).length >= MAX_PLAYERS) return null;
   const lane = freeLane(); if (lane < 0) return null;
   p = s.players[pid] = {name, lane, prog: 0, item: null, shield: -1, correct: 0, online: true, bot, av: AVATARS[lane % AVATARS.length], joinedAt: Date.now(), last: null};
+  { const used = takenColors(pid); const c1 = BOAT_COLORS.find(c => !used.includes(c)) || BOAT_COLORS[lane % BOAT_COLORS.length]; p.boat = boat && P().garage !== false ? fitBoat(pid, boat) : (bot ? randomBoat(c1) : cleanBoat({...randomBoat(c1), c1})); if (!boat) p.boat.c1 = c1; }
   if (s.phase !== 'lobby') { const r = ranking().filter(id => id !== pid); const tail = r.length ? Math.min(...r.map(id => s.players[id].prog)) : 0; p.prog = tail; }   // late joiner starts with the last boat
   syncScene(); return p;
 }
@@ -51,7 +65,7 @@ export function nudge(pid, d) {   // teacher fix: move a boat forward / back by 
   p.prog = Math.max(0, p.prog + d); SCENE.moveTo(pid, p.prog, d > 0 ? 'boost' : 'hit', 900); afterMove();
 }
 export function syncScene() {
-  SCENE.syncBoats(laneOrder().map(([pid, p]) => ({pid, color: UI.color(p), name: p.name, prog: p.prog, online: p.online || p.bot})));
+  SCENE.syncBoats(laneOrder().map(([pid, p]) => ({pid, color: UI.color(p), boat: p.boat, name: p.name, prog: p.prog, online: p.online || p.bot})));
   refreshTags();
 }
 export function refreshTags() { ranking().forEach((pid, i) => { const p = S().players[pid]; SCENE.setTag(pid, i + 1, p.item ? ITEMS[p.item].icon : ''); }); }
@@ -103,7 +117,7 @@ export function qPayload(pid) {
     opts: q.typed ? [] : perm.map(i => [i, q.opts[i]]), remain: remaining(), paused: s.paused, ...meFor(pid)};
 }
 export function remaining() { const s = S(); return s.paused ? s.pausedLeft : Math.max(0, s.qDur - (now() - s.qStart)); }
-export function meFor(pid) { const p = S().players[pid]; return p ? {rank: rankOf(pid), of: Object.keys(S().players).length, color: UI.color(p), lane: p.lane, item: p.item, name: p.name} : {}; }
+export function meFor(pid) { const p = S().players[pid]; return p ? {rank: rankOf(pid), of: Object.keys(S().players).length, color: UI.color(p), boat: p.boat, taken: takenColors(pid), garage: P().garage !== false, lane: p.lane, item: p.item, name: p.name} : {}; }
 
 export function onAnswer(pid, qi, c, text) {
   const s = S(), p = s.players[pid];

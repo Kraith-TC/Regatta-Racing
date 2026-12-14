@@ -58,6 +58,7 @@ function tabPlay(p) {
   p.append(
     fld(t('qTime'), '', sl('qTime', 5, 90, 1, ' s')),
     fld(t('autoNext'), '', tog('autoNext')),
+    fld(t('garageOn'), '', tog('garage')),
     fld(t('nextDelay'), '', sl('nextDelay', 2, 30, 1, ' s')),
     fld(t('anim'), '', sl('anim', 1, 10, .5, ' s')),
     fld(t('maxQ'), '', sl('maxQ', 0, 60, 1, '')),

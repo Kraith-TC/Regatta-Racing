@@ -71,6 +71,7 @@ export class Particles {
   }
 }
 
+const WHITE = [1, 1, 1];
 /** Flat foam patches on the water (instanced; fade by colour with additive blending). */
 export class Foam {
   constructor(scene, max = 1800) {
@@ -93,7 +94,7 @@ export class Foam {
       const s = f.s0 + (f.s1 - f.s0) * Math.sqrt(k);
       this.q.setFromAxisAngle(this.up, f.rot); this.s.set(s, 1, s); this.v.set(f.x, .045, f.z);
       this.m.compose(this.v, this.q, this.s); this.mesh.setMatrixAt(j, this.m);
-      const a = f.a * (k < .1 ? k / .1 : 1 - (k - .1) / .9); this.c.setRGB(a, a, a); this.mesh.setColorAt(j, this.c); j++;
+      const a = f.a * (k < .1 ? k / .1 : 1 - (k - .1) / .9); const cc = f.rgb || WHITE; this.c.setRGB(a * cc[0], a * cc[1], a * cc[2]); this.mesh.setColorAt(j, this.c); j++;
     }
     this.mesh.count = j; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }

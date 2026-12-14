@@ -10,6 +10,7 @@ import {Sky} from 'three/addons/objects/Sky.js';
 import {waterNormals, softDot} from './textures.js';
 import {makeSea} from './water.js';
 import {makeBoat, BOAT_LEN} from './boat.js';
+import {boatKey} from '../core/garage.js';
 import {Particles, Foam} from './fx.js';
 import {Course, LANE_W} from './course.js';
 import {makeItemBox, makeRocket, makeBanana, makeShield, itemIcon} from './items.js';
@@ -24,6 +25,7 @@ const THEMES = {
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const hue = h => { const f = n => { const k = (n + h * 12) % 12; return .35 + .65 * (.5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
 const easeOut = k => 1 - Math.pow(1 - k, 3);
 
 export const SCENE = {
@@ -123,11 +125,16 @@ export const SCENE = {
       seen.add(p.pid);
       let B = this.boats.get(p.pid);
       if (!B) {
-        const boat = makeBoat(p.color); boat.setNight(!!this.T.night); this.scene.add(boat.root);
+        const boat = makeBoat(p.boat); boat.setNight(!!this.T.night); this.scene.add(boat.root);
         const tag = document.createElement('div'); tag.className = 'tag'; tag.innerHTML = '<span class="tp"></span><span class="tn"></span><span class="ti"></span>';
         this.tagsEl.append(tag);
-        B = {boat, tag, x: p.prog * UNIT, z: this.laneZ(i, n), from: 0, to: 0, t0: 0, dur: 0, ph: Math.random() * 6, speed: 0, wake: 0, ripple: 0, spin: null, kind: '', name: ''};
+        B = {boat, key: boatKey(p.boat), tag, x: p.prog * UNIT, z: this.laneZ(i, n), from: 0, to: 0, t0: 0, dur: 0, ph: Math.random() * 6, speed: 0, wake: 0, ripple: 0, spin: null, kind: '', name: ''};
         B.from = B.to = B.x; this.boats.set(p.pid, B);
+      }
+      const bk = boatKey(p.boat);
+      if (B.key !== bk) {   // the player changed boat in the garage: rebuild the model
+        const nb = makeBoat(p.boat); nb.setNight(!!this.T.night); nb.root.position.copy(B.boat.root.position);
+        this.scene.remove(B.boat.root); this.scene.add(nb.root); B.boat = nb; B.key = bk;
       }
       B.zT = this.laneZ(i, n);
       if (B.name !== p.name) { B.name = p.name; B.tag.querySelector('.tn').textContent = p.name; }
@@ -258,7 +265,9 @@ export const SCENE = {
         B.wake += sp * dt * 1.3;
         while (B.wake > 1) {
           B.wake -= 1; const sx = B.x - BOAT_LEN / 2 - .3;
-          this.foam.add({x: sx + rnd(-.3, .3), z: B.z + rnd(-.2, .2), s0: 1.2, s1: 3.2 + sp * .1, life: 2.6, a: clamp(.25 + sp * .05, .25, .75)});
+          const tr = B.boat.cfg.trail, rgb = tr === 'rainbow' ? hue((t * .35 + B.ph) % 1) : null;
+          this.foam.add({x: sx + rnd(-.3, .3), z: B.z + rnd(-.2, .2), s0: 1.2, s1: 3.2 + sp * .1, life: 2.6, a: clamp(.25 + sp * .05, .25, .75) * (rgb ? 1.2 : 1), rgb});
+          if (tr === 'sparkle') this.fx.add({x: sx, y: .5, z: B.z + rnd(-.5, .5), vx: rnd(-1, 0), vy: rnd(1, 3), vz: rnd(-1, 1), life: rnd(.6, 1.1), size: rnd(.2, .4), color: Math.random() < .5 ? '#fff6a8' : '#ffffff', g: 3, a: 1});
           for (const s of [-1, 1]) this.foam.add({x: B.x - .4, z: B.z + s * 1, vx: -sp * .05, vz: s * (1 + sp * .16), s0: .9, s1: 2.6, life: 2.4, a: clamp(.18 + sp * .04, .18, .6)});
         }
         if (fast) {

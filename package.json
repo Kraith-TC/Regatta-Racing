@@ -8,8 +8,9 @@
     "serve": "node scripts/serve.mjs 8080",
     "test:unit": "node --test tests/questions.test.mjs",
     "test:e2e": "node tests/e2e.mjs",
+    "test:garage": "node tests/garage.mjs",
     "test:visual": "node tests/visual.mjs",
-    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl",
+    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl && npm run test:garage",
     "test:ctl": "node tests/ctl.mjs"
   },
   "author": "Kiên Khúc",
