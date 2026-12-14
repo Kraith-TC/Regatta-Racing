@@ -107,7 +107,7 @@ export function nextQuestion() {
   s.ans = {}; s.qStart = now(); s.qDur = P().qTime * 1000; s.paused = false; s.phase = 'question';
   // shields run out
   for (const [pid, p] of Object.entries(s.players)) if (p.shield >= 0 && s.qi >= p.shield) { p.shield = -1; SCENE.shield(pid, false); }
-  SCENE.itemBox(s.hard); if (s.hard) AU.play('item');
+  SCENE.itemBox(s.hard); if (s.hard) { AU.play('item'); setTimeout(() => UI.hardGlow(true, true), 50); }
   for (const pid in s.players) sendTo(pid, qPayload(pid));
   scheduleBots();
   UI.renderAll(); saveS();
@@ -191,11 +191,11 @@ export function resolve() {
     const p = s.players[id], a = s.ans[id];
     sendTo(id, {t: 'res', ok: !!(a && a.ok), answered: !!a, correct: correctText, kind: p.last.kind, place: p.last.place, item: gained.some(g => g.pid === id) ? p.item : null, ...meFor(id)});
   }
-  UI.renderAll(); UI.reveal(); refreshTags(); saveS();
+  UI.renderAll(); UI.reveal(); UI.setMoving(true); UI.hardGlow(false); refreshTags(); saveS();
   const g = s.gen;
   setTimeout(() => {
     if (s.gen !== g) return;
-    afterMove();
+    afterMove(); UI.setMoving(false);
     const done = Object.values(s.players).some(p => p.prog >= s.F - 1e-6);
     if (done) { setTimeout(() => { if (s.gen === g) endGame(); }, 900); return; }
     if (P().autoNext) s._autoT = setTimeout(() => { if (s.gen === g && s.phase === 'review') nextQuestion(); }, P().nextDelay * 1000);
@@ -218,19 +218,20 @@ export async function useItem(pid) {
   const it = p.item; p.item = null; sendTo(pid, {t: 'item', item: null}); refreshTags();
   const g = s.gen;
   if (it === 'shield') {
-    p.shield = s.qi + Math.max(1, P().shieldQs); SCENE.shield(pid, true); AU.play('shield'); UI.feed(`${ITEMS.shield.icon} ${p.name}`, UI.color(p)); saveS(); return;
+    p.shield = s.qi + Math.max(1, P().shieldQs); SCENE.shield(pid, true); AU.play('shield'); UI.itemFx('shield', p.name, '', UI.color(p)); UI.feed(`${ITEMS.shield.icon} ${p.name}`, UI.color(p)); saveS(); return;
   }
   let target = it === 'rocket' ? nearest(pid, true) : (nearest(pid, false) || nearest(pid, true));
   if (it === 'rocket' && !target) {   // leader: rocket becomes a boost
-    p.prog += .45; SCENE.moveTo(pid, p.prog, 'boost', 1400); SCENE.rocketBoost(pid, 1400); AU.play('rocket');
+    UI.itemFx('rocket', p.name, '', UI.color(p)); p.prog += .45; SCENE.moveTo(pid, p.prog, 'boost', 1400); SCENE.rocketBoost(pid, 1400); AU.play('rocket');
     UI.feed(`${ITEMS.rocket.icon} ${p.name} ⚡`, UI.color(p)); setTimeout(afterMove, 1500); return;
   }
   if (!target) return;
   const tp = s.players[target], blocked = tp.shield >= 0;
-  AU.play(it === 'rocket' ? 'rocket' : 'banana');
+  AU.play(it === 'rocket' ? 'rocket' : 'banana'); UI.itemFx(it, p.name, tp.name, UI.color(p));
   UI.feed(`${ITEMS[it].icon} ${p.name} → ${tp.name}`, UI.color(p));
   await (it === 'rocket' ? SCENE.rocket(pid, target, blocked) : SCENE.banana(pid, target, blocked));
   if (!s.players[target]) return;
+  UI.impact(!blocked);
   if (blocked) { tp.shield = -1; SCENE.shield(target, false); AU.play('shield'); UI.banner(t('blocked'), 'blk'); }
   else {
     const back = (it === 'rocket' ? P().rocketHit : P().bananaHit) / 100;
@@ -255,16 +256,32 @@ function scheduleBots() {
 }
 
 /* ---------- end ---------- */
+let finT = [];
+/** the grand finale: every boat sails home in order, zoom on the winner with fireworks, then the podium */
 export function endGame() {
-  const s = S(); clearTimeout(s._autoT); s.gen++;
+  const s = S(); clearTimeout(s._autoT); s.gen++; finT.forEach(clearTimeout); finT = [];
   if (!Object.keys(s.players).length) { s.phase = 'lobby'; UI.renderAll(); return; }
-  s.phase = 'end'; const r = ranking(); s.winner = r[0];
-  SCENE.itemBox(false); SCENE.celebrate(s.winner); AU.play('win');
+  s.phase = 'end'; const r = ranking(); s.winner = r[0]; const g = s.gen;
+  SCENE.itemBox(false); UI.hardGlow(false);
   r.forEach((pid, i) => sendTo(pid, {t: 'end', place: i + 1, of: r.length, winner: s.players[s.winner].name, correct: s.players[pid].correct, total: s.qi + 1, ...meFor(pid)}));
-  UI.renderAll(); UI.showWinner(); saveS();
+  UI.hideWinner(); UI.renderAll(); UI.setMoving(true); saveS();
+  const n = r.length, base = 3600, step = 380, runMs = base + (n - 1) * step + 400, zoomMs = 6500;
+  s.finale = true;
+  for (const [i, pid] of r.entries()) s.players[pid].prog = Math.max(s.players[pid].prog, s.F + 2.4 - i * .35);
+  afterMove(); SCENE.finishRun(r, s.F, base, step); AU.play('boost'); UI.banner('🏁 ' + t('raceOver'), 'time');
+  const at = (ms, fn) => finT.push(setTimeout(() => { if (s.gen === g && s.phase === 'end') fn(); }, ms));
+  at(runMs, () => { SCENE.zoomOn(s.winner, zoomMs); AU.play('win'); });
+  at(runMs + zoomMs - 500, () => { s.finale = false; UI.showWinner(); });
+}
+/** teacher presses the button during the finale: jump to the podium */
+export function skipFinale() {
+  const s = S(); if (s.phase !== 'end' || !s.finale) return false;
+  finT.forEach(clearTimeout); finT = []; s.finale = false;
+  for (const [pid, p] of Object.entries(s.players)) SCENE.snap(pid, p.prog);
+  SCENE.zoomOn(s.winner, 2500); AU.play('win'); UI.showWinner(); return true;
 }
 export function newGame() {
-  const s = S(); clearTimeout(s._autoT); s.gen++;
+  const s = S(); clearTimeout(s._autoT); s.gen++; finT.forEach(clearTimeout); finT = []; s.finale = false; UI.setMoving(false);
   Object.assign(s, {phase: 'lobby', qi: -1, order: [], ans: {}, winner: null, paused: false, hard: false});
   G.undo.length = 0;
   for (const [pid, p] of Object.entries(s.players)) { Object.assign(p, {prog: 0, item: null, shield: -1, correct: 0, last: null}); SCENE.shield(pid, false); SCENE.snap(pid, 0); sendTo(pid, {t: 'item', item: null}); }
@@ -285,5 +302,5 @@ export function mainAction() {
   if (ph === 'lobby') startGame();
   else if (ph === 'question') resolve();
   else if (ph === 'review') nextQuestion();
-  else if (ph === 'end') { UI.hideWinner(); }
+  else if (ph === 'end') { if (!skipFinale()) UI.hideWinner(); }
 }

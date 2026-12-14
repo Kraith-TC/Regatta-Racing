@@ -70,3 +70,6 @@ textarea.bank { width: 100%; min-height: 40vh; padding: .7em; border-radius: .5e
 .row { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }
 .info { color: var(--soft); }
 .err { color: #ff9aa5; }
+
+.sgrp { border: 1px solid #ffffff22; border-radius: .8em; padding: .2em 1em .6em; background: #ffffff08; }
+.sgrp h3 { margin: .6em 0 .2em; font-size: 1.15em; color: #ffd23a; }

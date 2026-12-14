@@ -54,22 +54,29 @@ export function buildSettings() {
   const p = $('#setPane'); p.innerHTML = '';
   ({play: tabPlay, q: tabQ, items: tabItems, look: tabLook, sound: tabSound, net: tabNet, data: tabData})[TAB](p);
 }
+const grp = (title, ...kids) => el('section', {class: 'sgrp'}, el('h3', {text: title}), ...kids);
 function tabPlay(p) {
+  const near = [10, 20, 35, 60].reduce((a, v) => Math.abs(v - P().stepDist) < Math.abs(a - P().stepDist) ? v : a, 20);
   p.append(
-    fld(t('qTime'), '', sl('qTime', 5, 90, 1, ' s')),
-    fld(t('autoNext'), '', tog('autoNext')),
-    fld(t('garageOn'), '', tog('garage')),
-    fld(t('boatImgOn'), '', tog('boatImg')),
-    fld(t('nextDelay'), '', sl('nextDelay', 2, 30, 1, ' s')),
-    fld(t('anim'), '', sl('moveSec', 1, 12, .5, ' s')),
-    fld(t('stepDist'), '', sl('stepDist', 4, 40, 1, '')),
-    fld(t('maxQ'), '', sl('maxQ', 0, 60, 1, '')),
-    fld(t('shuffleQ'), '', tog('shuffleQ')),
-    fld(t('finishPct'), t('finishH'), sl('finishPct', 30, 100, 5, '%')),
-    fld(t('fastBonus'), '', sl('fastBonus', 0, 150, 10, '%')),
-    fld(t('noAnsStep'), '', sl('noAnsStep', 0, 100, 5, '%')),
-    fld(t('wrongStep'), '', sl('wrongStep', 0, 100, 5, '%')),
-    fld(t('botAcc'), '', sl('botAcc', 0, 100, 5, '%')),
+    grp('⏱ ' + t('grpQ'),
+      fld(t('qTime'), '', sl('qTime', 5, 90, 1, ' s')),
+      fld(t('maxQ'), t('maxQH'), sl('maxQ', 0, 60, 1, '')),
+      fld(t('shuffleQ'), '', tog('shuffleQ')),
+      fld(t('autoNext'), '', tog('autoNext')),
+      fld(t('nextDelay'), t('nextDelayH'), sl('nextDelay', 2, 30, 1, ' s'))),
+    grp('🏁 ' + t('grpTrack'),
+      fld(t('trackLen'), t('stepDistH'), seg([[10, t('tShort')], [20, t('tMed')], [35, t('tLong')], [60, t('tEpic')]], near, v => { P().stepDist = v; changed('stepDist'); buildSettings(); })),
+      fld(t('stepDist'), '', sl('stepDist', 4, 80, 1, '')),
+      fld(t('anim'), '', sl('moveSec', 1, 15, .5, ' s')),
+      fld(t('finishPct'), t('finishH'), sl('finishPct', 30, 100, 5, '%'))),
+    grp('⚡ ' + t('grpRules'),
+      fld(t('fastBonus'), '', sl('fastBonus', 0, 150, 10, '%')),
+      fld(t('wrongStep'), '', sl('wrongStep', 0, 100, 5, '%')),
+      fld(t('noAnsStep'), '', sl('noAnsStep', 0, 100, 5, '%'))),
+    grp('⛵ ' + t('grpPlayers'),
+      fld(t('garageOn'), '', tog('garage')),
+      fld(t('boatImgOn'), '', tog('boatImg')),
+      fld(t('botAcc'), '', sl('botAcc', 0, 100, 5, '%'))),
   );
 }
 function tabQ(p) {

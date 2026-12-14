@@ -52,7 +52,28 @@ export const UI = {
     if (lobby) this.renderLobby(); else if (S().qi >= 0) this.renderQuestion();
     this.renderBoard(); this.renderMini();
     $('#msg').classList.add('hide');
+    this.hardGlow(S().hard && ph === 'question');
+    if (ph !== 'review' && ph !== 'end') this.setMoving(false);
     if (!$('#players').classList.contains('hide')) this.renderPlayers();
+  },
+  /** the question panel slides away while boats run */
+  setMoving(on) { document.body.classList.toggle('moving', !!on); },
+  /** hard question: running coloured border + light-up */
+  hardGlow(on, flash = false) {
+    const g = $('#glow'); g.classList.toggle('on', !!on);
+    if (on && flash) { g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash'); }
+  },
+  /** thrown item: big icon + names sweep across the screen */
+  itemFx(kind, from, to, color) {
+    const f = $('#itemfx'); f.classList.remove('go'); void f.offsetWidth; f.innerHTML = '';
+    f.style.setProperty('--c', ITEMS[kind].color || color || '#fff');
+    f.append(el('span', {class: 'ic', text: ITEMS[kind].icon}), el('span', {class: 'tx', text: to ? `${from} → ${to}` : from}));
+    f.classList.add('go');
+  },
+  /** impact: white flash + camera-less shake of the 3D view */
+  impact(heavy = true) {
+    const fl = $('#flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+    if (heavy) { const gl = $('#gl'); gl.classList.remove('shake'); void gl.offsetWidth; gl.classList.add('shake'); }
   },
   renderTop() {
     const s = S(), ph = s.phase;
@@ -146,14 +167,27 @@ export const UI = {
     setTimeout(() => d.remove(), 5000); while ($('#feed').children.length > 5) $('#feed').lastChild.remove();
   },
   say(msg) { const m = $('#msg'); m.textContent = msg; m.classList.remove('hide'); clearTimeout(this._sayT); this._sayT = setTimeout(() => m.classList.add('hide'), 4000); },
+  /** podium: 1-2-3 on medal stands, everybody else in a list below */
   showWinner() {
-    const s = S(), p = s.players[s.winner]; if (!p) return;
-    $('#wName').textContent = p.name; $('#wSub').textContent = t('winnerSub');
-    $('#winner').style.setProperty('--wc', this.color(p));
+    const s = S(), r = ranking(), P1 = s.players[r[0]]; if (!P1) return;
+    const w = $('#winner'); w.style.setProperty('--wc', this.color(P1));
+    $('#podTitle').textContent = '🏆 ' + t('podiumTitle');
+    const stand = $('#podium'); stand.innerHTML = '';
+    [[1, 1], [0, 0], [2, 2]].forEach(([idx, k]) => {   // visual order: 2nd, 1st, 3rd
+      const pid = r[idx], p = s.players[pid]; if (!p) return;
+      const medal = ['🥇', '🥈', '🥉'][idx];
+      const st = el('div', {class: 'stand r' + (idx + 1)},
+        el('div', {class: 'who'}, el('div', {class: 'medal', text: medal}), el('b', {class: 'nm', text: p.name}), el('small', {text: `✓ ${p.correct} ${t('correctN')}`})),
+        el('div', {class: 'blk'}, el('span', {text: idx + 1})));
+      st.style.setProperty('--c', this.color(p)); stand.append(st); void k;
+    });
+    const rest = $('#podRest'); rest.innerHTML = '';
+    r.slice(3).forEach((pid, i) => { const p = s.players[pid]; const row = el('div', {class: 'rr'}, el('span', {class: 'num', text: i + 4}), el('i'), el('b', {text: p.name}), el('small', {text: '✓ ' + p.correct})); row.style.setProperty('--c', this.color(p)); rest.append(row); });
+    rest.classList.toggle('hide', r.length < 4);
     $('#wBack').textContent = t('backBoard'); $('#wNew').textContent = '🆕 ' + t('newGame');
-    $('#winner').classList.remove('hide');
+    w.classList.remove('hide');
   },
-  hideWinner() { $('#winner').classList.add('hide'); SCENE.clearFocus(); },
+  hideWinner() { $('#winner').classList.add('hide'); SCENE.clearFocus(); if (S() && S().phase === 'end') this.setMoving(false); },
   /** big custom confirm (never window.confirm) */
   confirm(text) {
     return new Promise(res => {

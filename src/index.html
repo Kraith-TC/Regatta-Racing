@@ -58,17 +58,16 @@
   </section>
 
   <aside id="board" class="panel"><div class="bd-h" id="bdH"></div><ol id="bdList"></ol></aside>
-  <div id="stage"><div id="feed"></div><div id="msg" class="hide"></div></div>
+  <div id="stage"><div id="zoomB" class="tch"><button class="btn ic" data-z="in">🔍＋</button><button class="btn ic" data-z="out">🔍－</button><button class="btn ic" data-z="l">◀</button><button class="btn ic" data-z="r">▶</button><button class="btn ic" data-z="auto">⟲</button></div><div id="feed"></div><div id="msg" class="hide"></div></div>
   <div id="mini"><div class="track"><span class="st"></span><span class="fi"></span><div id="miniDots"></div></div></div>
 </div>
 <div id="banner"></div>
+<div id="glow"><i class="gb"></i><i class="gg"></i></div><div id="flash"></div><div id="itemfx"></div>
 <div id="winner" class="hide">
-  <div class="wcard">
-    <div class="wtro">🏆</div>
-    <div class="wname" id="wName"></div>
-    <div class="wsub" id="wSub"></div>
-    <div class="wbtns tch"><button id="wBack" class="btn big"></button><button id="wNew" class="btn big go"></button></div>
-  </div>
+  <div id="podTitle"></div>
+  <div id="podium"></div>
+  <div id="podRest" class="hide"></div>
+  <div class="wbtns tch"><button id="wBack" class="btn big"></button><button id="wNew" class="btn big go"></button></div>
 </div>
 <div id="nogl" class="hide">WebGL is not available on this computer. Try Chrome or Edge, or turn on hardware acceleration.</div>
 
@@ -84,11 +83,12 @@
   <header class="ct-top"><b>⛵ <span id="ctTitle"></span></b><span id="ctTv" class="chip"></span><div class="sp"></div>
     <button id="ctOpen" class="btn"></button><button id="ctSet" class="btn ic">⚙️</button><button id="ctLang" class="btn ic">VI</button></header>
   <div class="ct-main">
-    <section class="ct-q panel"><div id="ctQn" class="num"></div><div id="ctQt"></div><div id="ctAns"></div><div id="ctAnswered" class="num"></div></section>
+    <section class="ct-q panel"><div id="ctQn" class="num"></div><div id="ctQt"></div><div id="ctAns"></div><div id="ctOpts"></div><div id="ctAnswered" class="num"></div></section>
     <section class="ct-btns">
       <button id="ctMain" class="btn big go"></button><button id="ctPause" class="btn big"></button>
       <button id="ctUndo" class="btn big">↩️</button><button id="ctNew" class="btn big">🆕</button><button id="ctEnd" class="btn big">🏁</button>
-      <button id="ctBots" class="btn big"></button>
+      <button id="ctBots" class="btn big"></button><button id="ctAuto" class="btn big"></button>
+      <span class="ct-z"><button class="btn big" data-z="in">🔍＋</button><button class="btn big" data-z="out">🔍－</button><button class="btn big" data-z="l">◀</button><button class="btn big" data-z="r">▶</button><button class="btn big" data-z="auto">⟲</button></span>
     </section>
     <section class="ct-pl panel"><div id="ctPl"></div></section>
   </div>

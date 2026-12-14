@@ -25,7 +25,7 @@ export function applyPrefs(what = 'all') {
   UI._qKey = null; if (SCENE.ok) E.syncScene(); UI.renderAll();
 }
 const BTN = {
-  bMain: () => { if (G.S.phase === 'end') { if ($('#winner').classList.contains('hide')) UI.showWinner(); else UI.hideWinner(); } else E.mainAction(); },
+  bMain: () => { if (G.S.phase === 'end') { if (E.skipFinale()) return; if ($('#winner').classList.contains('hide')) UI.showWinner(); else UI.hideWinner(); } else E.mainAction(); },
   bPause: () => E.togglePause(),
   bUndo: () => E.undo(),
   bPlayers: () => UI.openPlayers(),
@@ -48,10 +48,27 @@ export function toggleFull() { if (!document.fullscreenElement) document.documen
 let CHN = null;
 function snap() {
   const s = G.S, q = E.curQ();
+  const perm = s.perm || (q ? q.opts.map((_, i) => i) : []);
+  const opts = q && !q.typed ? perm.map((i, k) => ({L: 'ABCD'[k], text: q.opts[i], ok: i === 0, n: Object.values(s.ans).filter(a => a.c === i).length})) : [];
+  const aOf = pid => { const a = s.ans[pid]; if (!a) return null; return {ok: a.ok, t: +(a.t / 1000).toFixed(1), c: q && !q.typed ? 'ABCD'[perm.indexOf(a.c)] || '?' : String(a.c)}; };
   return {t: 'snap', phase: s.phase, qi: s.qi, total: s.order.length, paused: s.paused, room: G.P.room, net: G.NET.status, link: phoneLink(),
     q: q ? q.q : '', ans: q ? (q.typed ? q.answers.join(' / ') : q.opts[0]) : '', hard: s.hard, nAns: Object.keys(s.ans).length, nOn: E.onlineIds().length, undo: G.undo.length,
-    players: Object.entries(s.players).map(([pid, p]) => ({pid, name: p.name, color: UI.color(p), prog: +p.prog.toFixed(2), online: p.online || p.bot, bot: p.bot, item: p.item, correct: p.correct})),
+    players: Object.entries(s.players).map(([pid, p]) => ({pid, name: p.name, color: UI.color(p), prog: +p.prog.toFixed(2), online: p.online || p.bot, bot: p.bot, item: p.item, correct: p.correct, a: aOf(pid)})), opts, autoNext: !!G.P.autoNext,
     F: s.F, bank: G.BANK.length};
+}
+function viewCmd(z) {
+  if (!SCENE.ok) return;
+  if (z === 'in') SCENE.viewBy(1.35, 0); else if (z === 'out') SCENE.viewBy(1 / 1.35, 0);
+  else if (z === 'l') SCENE.viewBy(1, -1); else if (z === 'r') SCENE.viewBy(1, 1); else SCENE.viewAuto();
+}
+function initView(stage) {
+  stage.addEventListener('wheel', e => { e.preventDefault(); viewCmd(e.deltaY < 0 ? 'in' : 'out'); }, {passive: false});
+  let drag = null;
+  stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = e.clientX; });
+  addEventListener('pointerup', () => { drag = null; });
+  addEventListener('pointermove', e => { if (drag == null || !SCENE.ok) return; const dx = e.clientX - drag; drag = e.clientX; SCENE.viewBy(1, -dx / 10); });
+  stage.addEventListener('dblclick', () => viewCmd('auto'));
+  $$('#zoomB [data-z]').forEach(b => b.onclick = () => viewCmd(b.dataset.z));
 }
 function initTvLink() {
   if (!('BroadcastChannel' in window)) return;
@@ -65,7 +82,7 @@ function initTvLink() {
       if (c === 'main') BTN.bMain(); else if (c === 'pause') E.togglePause(); else if (c === 'undo') E.undo();
       else if (c === 'new') E.newGame(); else if (c === 'end') E.endGame(); else if (c === 'bots') E.addBots(2); else if (c === 'nobots') E.clearBots();
       else if (c === 'nudge') E.nudge(m.pid, m.d); else if (c === 'kick') kick(m.pid); else if (c === 'kickoff') E.kickOffline();
-      else if (c === 'clearPlayers') E.clearPlayers(); else if (c === 'full') toggleFull();
+      else if (c === 'auto') { G.P.autoNext = !G.P.autoNext; saveP(); } else if (c === 'view') viewCmd(m.z); else if (c === 'clearPlayers') E.clearPlayers(); else if (c === 'full') toggleFull();
       CHN.postMessage(snap());
     }
   };
@@ -90,7 +107,7 @@ export async function initHost() {
   AU.bind(P); AU.loadUploads();
   const stage = $('#stage');
   const ok = SCENE.init($('#gl'), {getFree: () => { const r = stage.getBoundingClientRect(); return {x: r.left, y: r.top, w: Math.max(50, r.width), h: Math.max(50, r.height)}; }, tags: $('#tags'), theme: P.theme, quality: P.quality});
-  if (!ok) $('#nogl').classList.remove('hide');
+  if (!ok) $('#nogl').classList.remove('hide'); else initView(stage);
   if (ok) { SCENE.setCourse(Math.max(2, Object.keys(G.S.players).length), G.S.F); E.syncScene(); for (const [pid, p] of Object.entries(G.S.players)) { SCENE.snap(pid, p.prog); if (p.shield >= 0) SCENE.shield(pid, true); } }
   for (const [id, fn] of Object.entries(BTN)) { const b = $('#' + id); if (b) b.onclick = () => { AU.init(); AU.play('click'); fn(); }; }
   $$('[data-close]').forEach(b => b.onclick = () => b.closest('.ovl, #sizeP').classList.add('hide'));

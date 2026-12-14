@@ -45,6 +45,8 @@ const D = {
     // phone
     pGarage: 'Garage', gType: 'Boat', gColor: 'Color', gAccent: 'Accent', gBow: 'Front', gTop: 'Top', gBack: 'Engine', gFlag: 'Flag', gHat: 'Hat', gTrail: 'Wake', gDone: 'Done ✔',
     pUse: 'Use it now!', pKeep: 'Keep it for later', pChoose: 'You have an item. Use it?', dRocket: 'Hits the boat just ahead of you and pushes it back. If you lead, it boosts you.', dShield: 'Blocks the next hit. Lasts a few questions.', dBanana: 'Trips the boat just behind you.',
+    raceOver: 'Race over!', podiumTitle: 'Final results', correctN: 'correct',
+    grpQ: 'Questions and timing', grpTrack: 'Race track', grpRules: 'Speed rules', grpPlayers: 'Players and boats', trackLen: 'Track length', tShort: 'Short', tMed: 'Medium', tLong: 'Long', tEpic: 'Epic', stepDistH: 'Longer track = boats run farther each question', maxQH: '0 = use every question in the bank', nextDelayH: 'Only for automatic next question',
     pName: 'Your name', pJoin: 'Join', pConn: 'Connecting to the race…', pSlowNet: 'Still connecting… check your internet.',
     pSlowHost: 'Looking for the room… is the TV open?', pNoRoom: 'Room not found. Retrying…', pLost: 'Connection lost. Reconnecting…',
     pWait: 'Look at the TV!', pLane: 'Your boat', pSent: 'Answer sent!', pTooLate: "Time's up!", pType: 'Type your answer',
@@ -94,6 +96,8 @@ const D = {
     dontShow: 'Không hiện khi mở game', close: 'Đóng', prev: 'Lùi',
     pGarage: 'Xưởng thuyền', gType: 'Thuyền', gColor: 'Màu chính', gAccent: 'Màu phụ', gBow: 'Mũi', gTop: 'Trên', gBack: 'Động cơ', gFlag: 'Cờ', gHat: 'Mũ', gTrail: 'Vệt sóng', gDone: 'Xong ✔',
     pUse: 'Dùng ngay!', pKeep: 'Để dành', pChoose: 'Bạn có vật phẩm. Dùng không?', dRocket: 'Bắn thuyền ngay phía trước và đẩy nó lùi. Nếu bạn dẫn đầu thì được tăng tốc.', dShield: 'Chặn đòn kế tiếp. Có tác dụng vài câu.', dBanana: 'Làm thuyền ngay phía sau trượt vỏ chuối.',
+    raceOver: 'Về đích!', podiumTitle: 'Bảng xếp hạng', correctN: 'câu đúng',
+    grpQ: 'Câu hỏi và thời gian', grpTrack: 'Đường đua', grpRules: 'Luật tăng / giảm tốc', grpPlayers: 'Người chơi và thuyền', trackLen: 'Độ dài đường đua', tShort: 'Ngắn', tMed: 'Vừa', tLong: 'Dài', tEpic: 'Rất dài', stepDistH: 'Đường dài hơn = mỗi câu thuyền chạy xa hơn', maxQH: '0 = dùng hết câu trong bộ câu hỏi', nextDelayH: 'Chỉ dùng khi bật tự động chuyển câu',
     pName: 'Tên của bạn', pJoin: 'Vào chơi', pConn: 'Đang kết nối…', pSlowNet: 'Vẫn đang kết nối… kiểm tra mạng.',
     pSlowHost: 'Đang tìm phòng… TV đã mở chưa?', pNoRoom: 'Không thấy phòng. Đang thử lại…', pLost: 'Mất kết nối. Đang nối lại…',
     pWait: 'Nhìn lên TV!', pLane: 'Thuyền của bạn', pSent: 'Đã gửi!', pTooLate: 'Hết giờ!', pType: 'Gõ đáp án',

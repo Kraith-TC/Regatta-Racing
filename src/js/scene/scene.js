@@ -127,7 +127,7 @@ export const SCENE = {
   /* ---------- course + boats ---------- */
   /** world units one step of progress is worth (teacher setting: how far boats run per question) */
   setUnit(u) {
-    u = Math.max(3, Math.min(60, +u || UNIT)); if (!this.course) { this.unit = u; return; } if (u === this.unit) return;
+    u = Math.max(3, Math.min(100, +u || UNIT)); if (!this.course) { this.unit = u; return; } if (u === this.unit) return;
     const k = u / this.unit; this.unit = u;
     for (const B of this.boats.values()) { B.x *= k; B.from *= k; B.to *= k; }
     this.setCourse(this.lanes, this.finishX * k / u);
@@ -249,7 +249,35 @@ export const SCENE = {
       this.fx.confetti(B.x, 3, B.z, 30);
     }, 380);
   },
-  clearFocus() { this.focus = null; clearInterval(this.celT); },
+  /** end of the game: camera zooms onto one boat; fireworks + confetti for `ms` */
+  zoomOn(pid, ms = 6000) {
+    this.focus = pid; this.focusSpan = 15; this.focusDepth = 9; this.celT && clearInterval(this.celT);
+    const t0 = performance.now(), cols = ['#ffd23a', '#ff3b4f', '#3db8ff', '#3dff8b', '#ff6fd0', '#ffffff'];
+    let n = 0;
+    this.celT = setInterval(() => {
+      const B = this.boats.get(pid); if (!B || performance.now() - t0 > ms) { clearInterval(this.celT); return; }
+      n++; const c = cols[n % cols.length], x = B.x + rnd(-9, 9), y = rnd(8, 17), z = B.z + rnd(-6, 2);
+      this.fx.sparks(x, y, z, 90, c, 12); this.fx.sparks(x, y, z, 40, '#ffffff', 7);   // firework burst
+      if (n % 2) this.fx.confetti(B.x, 3, B.z, 40);
+      if (n % 3 === 0) this.fx.spray(B.x, .3, B.z, 30, 0, 1.2);
+    }, 260);
+  },
+  /** every boat sails across the finish line, the leader first. order = pids best first */
+  finishRun(order, finishProg, baseMs, stepMs) {
+    order.forEach((pid, i) => {
+      const B = this.boats.get(pid); if (!B) return;
+      const target = Math.max(B.to / this.unit, finishProg + 2.4 - i * .35);
+      this.moveTo(pid, target, i === 0 ? 'boostFast' : 'boost', baseMs + i * stepMs);
+    });
+  },
+  /* teacher view: auto = frame the pack; manual = zoom in/out and slide along the track */
+  view: {manual: false, zoom: 1, x: 0},
+  viewBy(dz, dx) {
+    const v = this.view; if (!v.manual) { v.manual = true; v.x = this.camT.x; v.zoom = 1; }
+    v.zoom = clamp(v.zoom * (dz || 1), .5, 8); v.x += (dx || 0) * (this.camD / v.zoom) * .05;
+  },
+  viewAuto() { this.view.manual = false; this.view.zoom = 1; },
+  clearFocus() { this.focus = null; this.focusSpan = 0; clearInterval(this.celT); },
   /** generic tracked animation (cleared on reset) */
   anim(ms, step, done) { this.anims.push({t0: performance.now(), ms, step, done}); },
   clearFx() { this.anims.length = 0; this.fx.p.length = 0; this.foam.list.length = 0; for (const B of this.boats.values()) { B.spin = null; } this.clearFocus(); },
@@ -325,7 +353,7 @@ export const SCENE = {
     cam.setViewOffset(W, H, W / 2 - (fr.x + fr.w / 2), H / 2 - (fr.y + fr.h / 2), W, H);
     let cx, span, depth = (this.lanes - 1) * LANE_W + 8;
     const fb = this.focus && this.boats.get(this.focus);
-    if (fb) { cx = fb.x; span = 26; depth = 18; }
+    if (fb) { cx = fb.x; span = this.focusSpan || 26; depth = this.focusDepth || 18; }
     else {
       if (this.box.visible) maxX = Math.max(maxX, this.box.position.x);
       span = maxX - minX + BOAT_LEN * 3 + 8;
@@ -335,7 +363,9 @@ export const SCENE = {
     const vf = THREE.MathUtils.degToRad(cam.fov), hfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.w / H);
     const vfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.h / H);
     const dW = span / 2 / Math.tan(hfFree / 2), dD = depth * Math.sin(ELEV) * .62 / Math.tan(vfFree / 2);
-    const want = clamp(Math.max(dW, dD, 26), 26, 420);
+    const lo = fb && this.focusSpan ? 11 : 26; let want = clamp(Math.max(dW, dD, lo), lo, 420);
+    const vw = this.view;
+    if (vw.manual && !fb) { want = clamp(want / vw.zoom, 8, 420); cx = vw.x; }
     const k = Math.min(1, dt * 1.8);
     this.camD += (want - this.camD) * k;
     this.camT.x += (cx - this.camT.x) * k; this.camT.z += ((fb ? fb.z : 0) - this.camT.z) * k;

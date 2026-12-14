@@ -39,10 +39,14 @@ function render() {
   $('#ctQt').textContent = s.phase === 'lobby' ? t('join') : s.q;
   $('#ctAns').textContent = s.phase === 'lobby' ? '' : '✔ ' + s.ans;
   $('#ctAnswered').textContent = s.phase === 'question' ? `${s.nAns}/${s.nOn} ${t('answered')}` : '';
+  const ob = $('#ctOpts'); ob.innerHTML = '';
+  (s.opts || []).forEach(o => ob.append(el('div', {class: 'opt' + (o.ok ? ' ok' : '')}, el('b', {text: o.L}), el('span', {text: o.text}), el('em', {text: o.n}))));
+  $('#ctAuto').textContent = (s.autoNext ? '🔁 ✓ ' : '🔁 ') + t('autoNext');
   const box = $('#ctPl'); if (box.contains(document.activeElement)) return;
   box.innerHTML = '';
   [...s.players].sort((a, b) => b.prog - a.prog).forEach((p, i) => {
     const row = el('div', {class: 'plr'}, el('span', {class: 'num', text: i + 1}), el('b', {text: `${p.online ? '' : '⚪ '}${p.name} ${p.item ? ITEMS[p.item].icon : ''} · ✓${p.correct}`}),
+      el('span', {class: 'ans ' + (p.a ? (p.a.ok ? 'y' : 'n') : ''), text: p.a ? `${p.a.ok ? '✓' : '✗'} ${p.a.c} · ${p.a.t}s` : (s.phase === 'question' ? '…' : '')}),
       el('div', {class: 'row'}, el('button', {class: 'btn', text: '⏪', onclick: () => cmd('nudge', {pid: p.pid, d: -1})}), el('button', {class: 'btn', text: '⏩', onclick: () => cmd('nudge', {pid: p.pid, d: 1})}),
         el('button', {class: 'btn warn', text: '✕', onclick: () => cmd('kick', {pid: p.pid})})));
     row.style.setProperty('--c', p.color); box.append(row);
@@ -59,6 +63,8 @@ export function initCtl() {
   $('#ctSet').onclick = () => openSettings();
   $('#ctLang').onclick = () => { G.P.lang = getLang() === 'en' ? 'vi' : 'en'; setLang(G.P.lang); saveP(); render(); if (!$('#settings').classList.contains('hide')) buildSettings(); };
   const B = {ctMain: 'main', ctPause: 'pause', ctUndo: 'undo', ctNew: 'new', ctEnd: 'end', ctBots: 'bots'};
+  $$('.ct-z [data-z]').forEach(b => b.onclick = () => cmd('view', {z: b.dataset.z}));
+  $('#ctAuto').onclick = () => cmd('auto');
   for (const [id, c] of Object.entries(B)) $('#' + id).onclick = () => cmd(c);
   $$('[data-close]').forEach(b => b.onclick = () => b.closest('.ovl, #sizeP').classList.add('hide'));
   setSettingsHooks({changed: () => { applySizes(); document.body.dataset.theme = G.P.theme; setLang(G.P.lang); }, clearPlayers: () => cmd('clearPlayers')});

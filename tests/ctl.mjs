@@ -21,6 +21,13 @@ try {
   await ctl.click('#ctBots'); await tv.waitForFunction(() => Object.keys(window.__AR.G.S.players).length === 2);
   await ctl.click('#ctMain'); await tv.waitForFunction(() => window.__AR.G.S.phase === 'question', null, {timeout: 10000});
   await ctl.waitForFunction(() => document.querySelector('#ctAns').textContent.length > 2);   // teacher sees the answer
+  await ctl.waitForFunction(() => document.querySelectorAll('#ctOpts .opt').length === 4 && document.querySelectorAll('#ctOpts .opt.ok').length === 1);   // options with the right one marked
+  // bots answer: the teacher sees each player's answer, time and the count per option
+  await ctl.waitForFunction(() => document.querySelector('#ctPl .ans.y, #ctPl .ans.n'), null, {timeout: 20000});
+  // teacher zoom: wheel/button changes the TV camera, auto resets it
+  await ctl.click('.ct-z [data-z=in]'); await tv.waitForFunction(() => window.__AR.SCENE && window.__AR.SCENE.view.manual && window.__AR.SCENE.view.zoom > 1);
+  await ctl.click('.ct-z [data-z=auto]'); await tv.waitForFunction(() => !window.__AR.SCENE.view.manual);
+  await ctl.click('#ctAuto'); await tv.waitForFunction(() => window.__AR.G.P.autoNext === true);
   await ctl.click('#ctPause'); await tv.waitForFunction(() => window.__AR.G.S.paused);
   // live setting: theme + language change from the teacher tab reach the TV
   await ctl.click('#ctSet'); await ctl.click('#setTabs .btn:nth-child(4)'); await ctl.click('#setPane .seg .btn:nth-child(3)');
