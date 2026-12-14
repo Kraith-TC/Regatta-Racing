@@ -17,6 +17,10 @@ import {Particles, Foam} from './fx.js';
 import {Course, LANE_W} from './course.js';
 import {makeItemBox, makeRocket, makeMine, makeShield, itemIcon} from './items.js';
 
+export const BS = 1.45;   // boats are drawn this much bigger than their model so they read well on a classroom TV
+// The picture shows the pack squeezed: a boat far behind the leader is drawn closer (rank order is kept, the hidden progress decides who is ahead)
+const GAP0 = 14, GAPX = 20;
+const squeeze = d => d <= GAP0 ? d : GAP0 + GAPX * (1 - Math.exp(-(d - GAP0) / GAPX));
 export const UNIT = 6;   // default world units per step; the real value is SCENE.unit (teacher setting)
 const CAM_DIR = new THREE.Vector3(-.45, .5, 1).normalize(), ELEV = Math.asin(CAM_DIR.y);   // world units per "step" of progress
 const themeIsDay = n => n === 'day';
@@ -25,6 +29,8 @@ const THEMES = {
   sunset: {elev: 3.2, azi: 248, turb: 9, ray: 3, mie: .006, mieG: .92, exp: .45, sea: ['#173a63', '#2b8a9a', '#ffb98a'], fog: '#d9a07a', sun: '#ffbe85', hemi: ['#ffcfa8', '#2a2440', .9], dir: 2.4},
   night: {night: true, elev: 24, azi: 200, exp: .85, sea: ['#041a33', '#0d4f73', '#3b3f8f'], fog: '#0c1330', sun: '#b8d4ff', hemi: ['#5a6ec0', '#0a0f22', .7], dir: .9},
 };
+const SW = {dx: .48, dz: .88, k: .075, w: .85};   // wave-set direction, wave number, speed
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -32,7 +38,7 @@ const hue = h => { const f = n => { const k = (n + h * 12) % 12; return .35 + .6
 const easeOut = k => 1 - Math.pow(1 - k, 3);
 
 export const SCENE = {
-  ok: false, boats: new Map(), anims: [], t: 0, unit: UNIT,
+  ok: false, boats: new Map(), anims: [], t: 0, unit: UNIT, drift: 0, cv: 0, pace: null,
   init(canvas, {getFree, tags, theme = 'day', quality = 'auto'}) {
     this.getFree = getFree; this.tagsEl = tags;
     try {
@@ -129,7 +135,7 @@ export const SCENE = {
   setUnit(u) {
     u = Math.max(3, Math.min(100, +u || UNIT)); if (!this.course) { this.unit = u; return; } if (u === this.unit) return;
     const k = u / this.unit; this.unit = u;
-    for (const B of this.boats.values()) { B.x *= k; B.from *= k; B.to *= k; }
+    for (const B of this.boats.values()) { B.x *= k; B.tx *= k; B.from *= k; B.to *= k; }
     this.setCourse(this.lanes, this.finishX * k / u);
   },
   setCourse(lanes, finishProg) { this.lanes = Math.max(2, lanes); this.finishX = finishProg * this.unit; this.course.build(this.lanes, this.finishX); },
@@ -143,22 +149,22 @@ export const SCENE = {
       seen.add(p.pid);
       let B = this.boats.get(p.pid);
       if (!B) {
-        const boat = makeBoat(p.boat); boat.setNight(!!this.T.night); this.scene.add(boat.root);
+        const boat = makeBoat(p.boat); boat.setNight(!!this.T.night); boat.root.scale.setScalar(BS); this.scene.add(boat.root);
         const tag = document.createElement('div'); tag.className = 'tag'; tag.innerHTML = '<span class="tp"></span><span class="tn"></span><span class="ti"></span>';
         this.tagsEl.append(tag);
-        B = {boat, key: boatKey(p.boat) + ART.img, tag, x: p.prog * this.unit, z: this.laneZ(i, n), from: 0, to: 0, t0: 0, dur: 0, ph: Math.random() * 6, speed: 0, wake: 0, ripple: 0, spin: null, kind: '', name: ''};
+        B = {boat, key: boatKey(p.boat) + ART.img, tag, x: p.prog * this.unit, tx: p.prog * this.unit, lx: p.prog * this.unit, z: this.laneZ(i, n), from: 0, to: 0, t0: 0, dur: 0, ph: Math.random() * 6, speed: 0, wake: 0, ripple: 0, spin: null, kind: '', name: ''};
         B.from = B.to = B.x; this.boats.set(p.pid, B);
       }
       const bk = boatKey(p.boat) + ART.img;
       if (B.key !== bk) {   // the player changed boat in the garage: rebuild the model
-        const nb = makeBoat(p.boat); nb.setNight(!!this.T.night); nb.root.position.copy(B.boat.root.position);
+        const nb = makeBoat(p.boat); nb.setNight(!!this.T.night); nb.root.scale.setScalar(BS); nb.root.position.copy(B.boat.root.position);
         this.scene.remove(B.boat.root); this.scene.add(nb.root); B.boat = nb; B.key = bk;
       }
       B.zT = this.laneZ(i, n);
       if (B.name !== p.name) { B.name = p.name; B.tag.querySelector('.tn').textContent = p.name; }
       B.tag.style.setProperty('--c', p.color);
       B.tag.classList.toggle('off', p.online === false);
-      if (!B.dur) { B.x = B.from = B.to = p.prog * this.unit; }
+      if (!B.dur) { B.x = B.tx = B.from = B.to = p.prog * this.unit; }
     });
     for (const [pid, B] of this.boats) if (!seen.has(pid)) { this.scene.remove(B.boat.root); B.tag.remove(); if (B.shield) this.scene.remove(B.shield); this.boats.delete(pid); }
   },
@@ -170,11 +176,16 @@ export const SCENE = {
   /** animate a boat to a progress value. kind: boostFast | boost | cruise | slow | hit | rocketBoost | reset */
   moveTo(pid, prog, kind = 'boost', ms = 3000) {
     const B = this.boats.get(pid); if (!B) return;
-    B.from = B.x; B.to = prog * this.unit; B.t0 = performance.now(); B.dur = Math.max(1, ms); B.kind = kind;
-    if (kind === 'reset') { B.x = B.from = B.to; B.dur = 0; }
+    B.from = B.tx; B.to = prog * this.unit; B.t0 = performance.now(); B.dur = Math.max(1, ms); B.kind = kind;
+    if (kind === 'reset') { B.x = B.tx = B.from = B.to; B.dur = 0; }
   },
-  snap(pid, prog) { const B = this.boats.get(pid); if (B) { B.x = B.from = B.to = prog * this.unit; B.dur = 0; } },
+  snap(pid, prog) { const B = this.boats.get(pid); if (B) { B.x = B.tx = B.from = B.to = prog * this.unit; B.dur = 0; } },
   pos(pid) { const B = this.boats.get(pid); return B ? new THREE.Vector3(B.x, 0, B.z) : new THREE.Vector3(); },
+  /** a wave set rolls through every ~22 s (same maths as the sea shader): boats rise and tilt as it passes */
+  swell(x, z) {
+    const c = (this.wT || 0) % 22, env = smoothstep(0, 3, c) * (1 - smoothstep(10, 13, c)), ph = ((x + this.drift) * SW.dx + z * SW.dz) * SW.k - (this.wT || 0) * SW.w;
+    return {env, s: Math.sin(ph), c: Math.cos(ph)};
+  },
   /* ---------- items ---------- */
   itemBox(on) { this.box.visible = !!on; if (on) { this.box.scale.setScalar(.01); this.boxIn = performance.now(); } },
   burstBox(list, icons) {
@@ -189,7 +200,7 @@ export const SCENE = {
   },
   shield(pid, on) {
     const B = this.boats.get(pid); if (!B) return;
-    if (on && !B.shield) { B.shield = makeShield(); this.scene.add(B.shield); this.fx.sparks(B.x, 1.5, B.z, 30, '#3de7ff', 6); }
+    if (on && !B.shield) { B.shield = makeShield(); B.shield.scale.multiplyScalar(BS); this.scene.add(B.shield); this.fx.sparks(B.x, 1.5, B.z, 30, '#3de7ff', 6); }
     else if (!on && B.shield) { const sh = B.shield; B.shield = null; this.fx.sparks(B.x, 1.5, B.z, 40, '#3de7ff', 8); this.scene.remove(sh); }
   },
   hitBoat(pid, spins = 2, big = true) {
@@ -212,7 +223,7 @@ export const SCENE = {
   /** rocket from one boat to another; resolves on impact */
   rocket(fromPid, toPid, blocked) {
     const A = this.boats.get(fromPid), B = this.boats.get(toPid); if (!A || !B) return Promise.resolve();
-    const pic = ART.img, m = pic ? new THREE.Sprite(new THREE.SpriteMaterial({map: tex('icon-rocket'), transparent: true, fog: false})) : makeRocket(); if (pic) m.scale.set(2.4, 2.4, 1); this.scene.add(m); const p0 = new THREE.Vector3(A.x + 1, 1.6, A.z);
+    const pic = ART.img, m = pic ? new THREE.Sprite(new THREE.SpriteMaterial({map: tex('icon-rocket'), transparent: true, fog: false})) : makeRocket(); if (pic) m.scale.set(3.2, 3.2, 1); this.scene.add(m); const p0 = new THREE.Vector3(A.x + 1, 1.6, A.z);
     const dir = new THREE.Vector3(), prev = p0.clone(), X = new THREE.Vector3(1, 0, 0);
     return new Promise(res => this.anim(1150, k => {
       const p2 = new THREE.Vector3(B.x, 1.4, B.z), c = p0.clone().lerp(p2, .5); c.y += 7 + Math.abs(p2.x - p0.x) * .08;
@@ -228,11 +239,11 @@ export const SCENE = {
     }));
   },
   rocketBoost(pid, ms) {   // leader with a rocket: flames from the motor while boosting
-    this.anim(ms, () => { const B = this.boats.get(pid); if (B) { this.fx.fire(B.x - BOAT_LEN / 2 - .4, .6, B.z, 2); } });
+    this.anim(ms, () => { const B = this.boats.get(pid); if (B) { this.fx.fire(B.x - BOAT_LEN * BS / 2 - .4, .6, B.z, 2); } });
   },
   mine(fromPid, toPid, blocked) {
     const A = this.boats.get(fromPid), B = this.boats.get(toPid); if (!A || !B) return Promise.resolve();
-    const pic = ART.img, m = pic ? new THREE.Sprite(new THREE.SpriteMaterial({map: tex('icon-mine'), transparent: true, fog: false})) : makeMine(); m.scale.setScalar(pic ? 2.2 : 1.3); this.scene.add(m); const p0 = new THREE.Vector3(A.x, 1.4, A.z);
+    const pic = ART.img, m = pic ? new THREE.Sprite(new THREE.SpriteMaterial({map: tex('icon-mine'), transparent: true, fog: false})) : makeMine(); m.scale.setScalar(pic ? 3 : 1.7); this.scene.add(m); const p0 = new THREE.Vector3(A.x, 1.4, A.z);
     return new Promise(res => this.anim(950, k => {
       const p2 = new THREE.Vector3(B.x, .5, B.z); const a = p0.clone().lerp(p2, k); a.y += Math.sin(k * Math.PI) * (5 + Math.abs(p2.x - p0.x) * .06);
       m.position.copy(a); if (pic) m.material.rotation = k * 3; else m.rotation.set(k * 3, k * 2, k * 4);
@@ -296,42 +307,51 @@ export const SCENE = {
       try { a.step && a.step(k); } catch (e) { console.warn(e); }
       if (k >= 1) { this.anims.splice(i, 1); try { a.done && a.done(); } catch (e) { console.warn(e); } }
     }
-    let minX = Infinity, maxX = -Infinity;
+    // the world keeps rolling: sea, buoys and foam stream past even while the boats wait for the answers
+    const cvT = this.pace ? this.pace() : 0; this.cv += (cvT - this.cv) * Math.min(1, dt * 1.1); this.drift += this.cv * dt;
+    const cv = this.cv;
+    let lead = -Infinity;
     for (const B of this.boats.values()) {
-      const lx = B.x;
+      B.lx = B.x;
       if (B.dur) {
         const k = clamp((now - B.t0) / B.dur, 0, 1);
         const f = B.kind === 'hit' ? easeOut(k) : ease(k);
-        B.x = B.from + (B.to - B.from) * f; if (k >= 1) { B.dur = 0; B.x = B.to; }
+        B.tx = B.from + (B.to - B.from) * f; if (k >= 1) { B.dur = 0; B.tx = B.to; }
       }
+      lead = Math.max(lead, B.tx);
+    }
+    for (const B of this.boats.values()) B.x = lead - squeeze(lead - B.tx);   // drawn position: pack squeezed, order unchanged
+    let minX = Infinity, maxX = -Infinity;
+    for (const B of this.boats.values()) {
+      const lx = B.lx;
       B.speed = B.speed * .85 + ((B.x - lx) / Math.max(dt, .001)) * .15;
       B.z += (B.zT - B.z) * Math.min(1, dt * 3);
-      const sp = Math.abs(B.speed), fast = sp > 3;
-      const root = B.boat.root, body = B.boat.body;
-      root.position.set(B.x, Math.sin(t * 1.6 + B.ph) * .08 + (fast ? .12 : 0), B.z);
-      body.rotation.z = clamp(B.speed * .011, -.05, .16) + Math.sin(t * 1.3 + B.ph) * .025;
-      body.rotation.x = Math.sin(t * 1.1 + B.ph * 2) * .04;
+      const rs = Math.abs(B.speed), sp = rs + cv, fast = sp > 5.5;   // sp = speed through the water (own motion + the rolling sea)
+      const root = B.boat.root, body = B.boat.body, sw = this.swell(B.x, B.z);
+      root.position.set(B.x, Math.sin(t * 1.6 + B.ph) * .08 + (fast ? .12 : 0) + sw.s * sw.env * .5, B.z);
+      body.rotation.z = clamp(B.speed * .011 + cv * .004, -.05, .16) + Math.sin(t * 1.3 + B.ph) * .025 + sw.c * sw.env * .08;
+      body.rotation.x = Math.sin(t * 1.1 + B.ph * 2) * .04 + sw.s * sw.env * .03;
       if (B.spin) {
         const k = clamp((now - B.spin.t0) / B.spin.dur, 0, 1);
         root.rotation.y = easeOut(k) * Math.PI * 2 * B.spin.turns; root.position.y += Math.sin(k * Math.PI) * 1.4;
         if (k >= 1) { B.spin = null; root.rotation.y = 0; }
       }
-      B.boat.wave(t + B.ph, sp, this.unit * .27);
+      B.boat.wave(t + B.ph, rs + cv * .3, this.unit * .27);
       // wakes: foam behind the boat and the classic V
       if (sp > .4) {
-        B.wake += sp * dt * 1.3 * Math.min(1, 8 / this.unit);
+        B.wake += sp * dt * 1.3 * Math.min(1, 8 / this.unit) * .8;
         while (B.wake > 1) {
-          B.wake -= 1; const sx = B.x - BOAT_LEN / 2 - .3;
+          B.wake -= 1; const sx = B.x - BOAT_LEN * BS / 2 - .3;
           const tr = B.boat.cfg.trail, rgb = tr === 'rainbow' ? hue((t * .35 + B.ph) % 1) : null;
           this.foam.add({x: sx + rnd(-.3, .3), z: B.z + rnd(-.2, .2), s0: 1.2, s1: 3.2 + sp * .1, life: 2.6, a: clamp(.25 + sp * .05, .25, .75) * (rgb ? 1.2 : 1), rgb});
           if (tr === 'sparkle') this.fx.add({x: sx, y: .5, z: B.z + rnd(-.5, .5), vx: rnd(-1, 0), vy: rnd(1, 3), vz: rnd(-1, 1), life: rnd(.6, 1.1), size: rnd(.2, .4), color: Math.random() < .5 ? '#fff6a8' : '#ffffff', g: 3, a: 1});
-          for (const s of [-1, 1]) this.foam.add({x: B.x - .4, z: B.z + s * 1, vx: -sp * .05, vz: s * (1 + sp * .16), s0: .9, s1: 2.6, life: 2.4, a: clamp(.18 + sp * .04, .18, .6)});
+          for (const s of [-1, 1]) this.foam.add({x: B.x - .4, z: B.z + s * 1.5, vx: -sp * .05, vz: s * (1 + sp * .12), s0: 1.2, s1: 3.4, life: 2.4, a: clamp(.18 + sp * .04, .18, .6)});
         }
         if (fast) {
           if (Math.random() < sp * dt * 2.2) for (const s of [-1, 1]) this.fx.add({x: B.x + 1.2, y: .25, z: B.z + s * .9, vx: rnd(-1, 1), vy: rnd(1.5, 3.5), vz: s * rnd(1.5, 3.5), life: rnd(.4, .8), size: rnd(.25, .5), color: '#f0fbff', g: 12, a: .8});
-          if (sp > 7 && Math.random() < dt * sp * 1.6) this.fx.add({x: B.x - BOAT_LEN / 2 - .6, y: .4, z: B.z, vx: -sp * .35, vy: rnd(3, 6), vz: rnd(-.8, .8), life: rnd(.6, 1), size: rnd(.4, .8), color: '#ffffff', g: 10, a: .7});
+          if (sp > 7 && Math.random() < dt * sp * 1.6) this.fx.add({x: B.x - BOAT_LEN * BS / 2 - .6, y: .4, z: B.z, vx: -sp * .35, vy: rnd(3, 6), vz: rnd(-.8, .8), life: rnd(.6, 1), size: rnd(.4, .8), color: '#ffffff', g: 10, a: .7});
         }
-        if (B.kind === 'slow' && B.dur && Math.random() < dt * 8) this.fx.smoke(B.x - BOAT_LEN / 2 - .2, .9, B.z, 1, '#555');
+        if (B.kind === 'slow' && B.dur && Math.random() < dt * 8) this.fx.smoke(B.x - BOAT_LEN * BS / 2 - .2, .9, B.z, 1, '#555');
       } else if ((B.ripple -= dt) < 0) { B.ripple = rnd(1.2, 2.2); this.foam.add({x: B.x, z: B.z, s0: 3.5, s1: 6, life: 2, a: .12}); }
       if (B.shield) { B.shield.position.set(B.x, root.position.y + .6, B.z); B.shield.material.uniforms.uT.value = t; }
       minX = Math.min(minX, B.x); maxX = Math.max(maxX, B.x);
@@ -342,8 +362,9 @@ export const SCENE = {
       this.box.scale.setScalar(easeOut(k)); this.box.position.set(Math.min(maxX + 18, this.finishX - 4), 2.6 + Math.sin(t * 2) * .35, 0);
       this.box.userData.box.rotation.set(t * .6, t * .9, 0); this.box.userData.halo.rotation.z = t;
     }
-    this.fx.update(dt); this.foam.update(dt);
-    this.water.material.uniforms.uT.value += dt;
+    this.fx.update(dt); this.foam.update(dt, cv);
+    this.course.setDrift(this.drift, this.scene, cv);
+    this.water.material.uniforms.uT.value += dt; this.water.material.uniforms.uDrift.value = this.drift; this.wT = this.water.material.uniforms.uT.value;
     this.water.material.uniforms.uTexAmt.value = ART.img && tex('water', {repeat: true}).userData.ready ? this.texAmt : 0;
     if (this.skyImg) { this.skyImg.visible = ART.img && !!this.skyImg.material.map.userData.ready; this.skyImg.position.set(this.cam.position.x, 0, this.cam.position.z); }
     this.updateCamera(dt, minX, maxX);
@@ -361,8 +382,8 @@ export const SCENE = {
     if (fb) { cx = fb.x; span = this.focusSpan || 26; depth = this.focusDepth || 18; }
     else {
       if (this.box.visible) maxX = Math.max(maxX, this.box.position.x);
-      span = maxX - minX + BOAT_LEN * 3 + 8;
-      if (span > 150) { span = 150; minX = maxX - 150 + BOAT_LEN * 3 + 8; }   // long track: follow the front of the pack, the tail may leave the picture
+      span = maxX - minX + BOAT_LEN * BS * 3 + 8;
+      if (span > 110) { span = 110; minX = maxX - 110 + BOAT_LEN * BS * 3 + 8; }   // long track: follow the front of the pack, the tail may leave the picture
       cx = (minX + maxX) / 2 + 2;
     }
     const vf = THREE.MathUtils.degToRad(cam.fov), hfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.w / H);
@@ -383,7 +404,7 @@ export const SCENE = {
   updateTags() {
     const v = new THREE.Vector3(), W = innerWidth, H = innerHeight;
     for (const B of this.boats.values()) {
-      v.set(B.x, B.boat.tagY || 3.1, B.z).project(this.cam);
+      v.set(B.x, (B.boat.tagY || 3.1) * BS, B.z).project(this.cam);
       const vis = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
       B.tag.style.display = vis ? '' : 'none';
       if (vis) B.tag.style.transform = `translate(${(v.x * .5 + .5) * W}px,${(-v.y * .5 + .5) * H}px) translate(-50%,-100%)`;

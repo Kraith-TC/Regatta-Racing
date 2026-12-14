@@ -24,9 +24,16 @@ try {
   await ctl.waitForFunction(() => document.querySelectorAll('#ctOpts .opt').length === 4 && document.querySelectorAll('#ctOpts .opt.ok').length === 1);   // options with the right one marked
   // bots answer: the teacher sees each player's answer, time and the count per option
   await ctl.waitForFunction(() => document.querySelector('#ctPl .ans.y, #ctPl .ans.n'), null, {timeout: 45000});
-  // teacher zoom: wheel/button changes the TV camera, auto resets it
-  await ctl.click('.ct-z [data-z=in]'); await tv.waitForFunction(() => window.__AR.SCENE && window.__AR.SCENE.view.manual && window.__AR.SCENE.view.zoom > 1);
-  await ctl.click('.ct-z [data-z=auto]'); await tv.waitForFunction(() => !window.__AR.SCENE.view.manual);
+  // the camera buttons live on the student tab only; the teacher tab has none
+  assert.equal(await ctl.locator('.ct-z').count(), 0); assert.equal(await ctl.isVisible('#zoomB'), false, 'no camera buttons on the teacher tab');
+  assert.ok(await tv.isVisible('#zoomB'), 'camera buttons stay on the student tab');
+  // Next / Continue is the biggest button, auto-next is small
+  const box = async sel => ctl.evaluate(s => { return document.querySelector(s).getBoundingClientRect().height; }, sel);
+  const [bm, bp, ba] = [await box('#ctMain'), await box('#ctPause'), await box('#ctAuto')];
+  assert.ok(bm > bp * 1.5 && ba < bp * .8, `main button must be the biggest, auto the smallest (${bm} ${bp} ${ba})`);
+  // players who answered come first, fastest first
+  const order = await ctl.evaluate(() => [...document.querySelectorAll('#ctPl .plr .ans')].map(e => e.textContent.match(/· ([\d.]+)s/)).filter(Boolean).map(m => +m[1]));
+  assert.deepEqual(order, [...order].sort((x, y) => x - y), 'answers listed fastest first: ' + order);
   await ctl.click('#ctAuto'); await tv.waitForFunction(() => window.__AR.G.P.autoNext === true);
   await ctl.click('#ctPause'); await tv.waitForFunction(() => window.__AR.G.S.paused);
   // live setting: theme + language change from the teacher tab reach the TV

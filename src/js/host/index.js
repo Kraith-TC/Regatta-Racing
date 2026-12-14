@@ -110,6 +110,10 @@ export async function initHost() {
   const stage = $('#stage');
   const ok = SCENE.init($('#gl'), {getFree: () => { const r = stage.getBoundingClientRect(); return {x: r.left, y: r.top, w: Math.max(50, r.width), h: Math.max(50, r.height)}; }, tags: $('#tags'), theme: P.theme, quality: P.quality});
   if (!ok) $('#nogl').classList.remove('hide'); else initView(stage); UI.initQrZoom();
+  if (ok) SCENE.pace = () => {   // how fast the sea streams past: slow in the lobby, steady while a question is open, fast when the boats boost
+    const s = G.S, mv = document.body.classList.contains('moving');
+    switch (s.phase) { case 'lobby': return 1.4; case 'countdown': return 3; case 'question': return s.paused ? 1.2 : 4.2; case 'review': return mv ? 10 : 4.2; case 'end': return s.finale ? 10 : 2.5; default: return 3; }
+  };
   if (ok) { SCENE.setCourse(Math.max(2, Object.keys(G.S.players).length), G.S.F); E.syncScene(); for (const [pid, p] of Object.entries(G.S.players)) { SCENE.snap(pid, p.prog); if (p.shield >= 0) SCENE.shield(pid, true); } }
   for (const [id, fn] of Object.entries(BTN)) { const b = $('#' + id); if (b) b.onclick = () => { AU.init(); AU.play('click'); fn(); }; }
   $$('[data-close]').forEach(b => b.onclick = () => b.closest('.ovl, #sizeP').classList.add('hide'));

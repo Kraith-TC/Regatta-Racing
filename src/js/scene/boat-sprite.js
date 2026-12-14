@@ -15,13 +15,13 @@ export const FACE_Q = (() => {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 })();
 
-/** per hull type: picture, width in world units, bow socket + stern socket (fractions of the picture, y from top) */
+/** per hull type: picture, width in world units, bow socket + stern socket, head = [centre x, centre y, width] of the driver's head (fractions of the picture, y from top) */
 const TYPE = {
-  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48], head: [.47, .17, .17], flag: [.30, .42]},
-  cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62], head: [.45, .18, .1], flag: [.27, .52]},
-  jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72], head: [.49, .1, .19], flag: [.30, .62]},
-  sail: {img: 'boat-sail', w: 4.2, bow: [.66, .93], stern: [.07, .95], head: [.24, .84, .08], flag: [.10, .95]},
-  duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82], head: [.31, .33, .2], flag: [.12, .60]},
+  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48], head: [.45, .10, .20], headBoost: [.51, .165, .15], flag: [.30, .42]},
+  cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62], head: [.47, .115, .095], flag: [.27, .52]},
+  jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72], head: [.51, .10, .18], flag: [.30, .62]},
+  sail: {img: 'boat-sail', w: 4.2, bow: [.66, .93], stern: [.07, .95], head: [.23, .815, .07], flag: [.10, .95]},
+  duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82], head: [.31, .345, .17], flag: [.12, .60]},
 };
 const BOW = {shark: 'bow-shark', dragon: 'bow-dragon'}, BACK = {twin: 'back-twin', fan: 'back-fan'}, HAT = {helmet: 'hat-helmet', cap: 'hat-cap', pirate: 'hat-pirate', crown: 'hat-crown'};
 export const SPRITE_PARTS = {bow: ['plain', 'shark', 'dragon'], back: ['motor', 'twin', 'fan'], hat: ['helmet', 'cap', 'pirate', 'crown']};   // what exists as pictures
@@ -63,11 +63,14 @@ export function makeSpriteBoat(cfg) {
   const parts = [];
   if (BOW[cfg.bow]) { const [bx, by] = at(T.bow), s = Math.min(W * .3, 1.7), [w, h] = size(BOW[cfg.bow]); parts.push(mk(BOW[cfg.bow], s, s * h / w, bx - s * .35, by - s * .5 * h / w, .02)); }
   if (BACK[cfg.back]) { const [sx, sy] = at(T.stern), s = Math.min(W * .3, 1.5), [w, h] = size(BACK[cfg.back]); parts.push(mk(BACK[cfg.back], s, s * h / w, sx - s * .1, sy - s * h / w * .7, .02)); }
-  // hat over the driver's head (covers the helmet / cap that is drawn on the boat)
-  if (HAT[cfg.hat] && T.head) {
-    const [hu, hv, hw] = T.head, [w, h] = size(HAT[cfg.hat]), s = W * hw * 1.25, [hx, hy] = at([hu, hv]);
-    parts.push(mk(HAT[cfg.hat], s, s * h / w, hx, hy - s * h / w * .35, .05));
-  }
+  // hat over the driver's head (it covers the helmet / cap that is drawn on the boat); headBoost = where the head is in the splash picture
+  let hat = null;
+  const placeHat = ([hu, hv, hw], boost = false) => {   // boost: the numbers are fractions of the splash picture, which is drawn bigger and shifted
+    const [w, h] = size(HAT[cfg.hat]), W2 = boost ? W * 760 / 720 : W, H2 = boost ? H * 460 / 410 : H, hwW = hw * W2, s = hwW * 1.35;
+    const hx = (hu - .5) * W2 - (boost ? W * .02 : 0), hy = (1 - hv) * H2;
+    hat.scale.set(s, s * h / w, 1); hat.position.set(hx, hy - .3 * hwW, .05);
+  };
+  if (HAT[cfg.hat] && T.head) { hat = mk(HAT[cfg.hat], 1, 1, 0, 0, .05); parts.push(hat); placeHat(T.head); }
   // flag on a short pole at the stern: a picture when we have it, else the waving cloth
   const [fx, fy] = at(T.flag), FLAGPIC = 'flag-' + cfg.flag;
   let flag, fp = {count: 0, array: []}, base = [], flagPic = null;
@@ -92,8 +95,8 @@ export function makeSpriteBoat(cfg) {
       for (const p of parts) p.visible = p.material.uniforms.uMap.value.userData.ready;
       // speedboat: the picture with the big splash while it is going fast
       if (boostTex && boostTex.userData.ready) {
-        if (!boostOn && speed > boostAt) { boostOn = true; hull.material.uniforms.uMap.value = boostTex; hull.scale.set(W * 760 / 720, H * 460 / 410, 1); hull.position.x = -W * .02; }
-        else if (boostOn && speed < boostAt * .55) { boostOn = false; hull.material.uniforms.uMap.value = normalTex; hull.scale.set(W, H, 1); hull.position.x = 0; }
+        if (!boostOn && speed > boostAt) { boostOn = true; hull.material.uniforms.uMap.value = boostTex; hull.scale.set(W * 760 / 720, H * 460 / 410, 1); hull.position.x = -W * .02; if (hat && T.headBoost) placeHat(T.headBoost, true); }
+        else if (boostOn && speed < boostAt * .55) { boostOn = false; hull.material.uniforms.uMap.value = normalTex; hull.scale.set(W, H, 1); hull.position.x = 0; if (hat && T.headBoost) placeHat(T.head); }
       }
     },
     setNight(on) { dim.set(on ? .45 : 1, on ? .5 : 1, on ? .8 : 1); },

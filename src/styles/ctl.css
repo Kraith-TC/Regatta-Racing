@@ -9,7 +9,7 @@ body[data-mode="ctl"] { background: linear-gradient(160deg, #0b2c48, #061624); }
 .ct-q { padding: 1em; display: grid; gap: .5em; }
 #ctQt { font-size: 1.4em; font-weight: 900; }
 #ctAns { font-size: 1.3em; font-weight: 800; color: #7dffb0; }
-.ct-btns { display: flex; flex-wrap: wrap; gap: .6em; align-content: flex-start; }
+.ct-btns { display: flex; flex-wrap: wrap; gap: .6em; align-content: flex-start; align-items: flex-start; }
 .ct-pl { grid-column: 1 / -1; padding: .8em; overflow-y: auto; }
 #ctPl { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 460), 1fr)); gap: .4em; }
 #ctHint { color: var(--soft); }
@@ -21,7 +21,8 @@ body[data-mode="ctl"] { background: linear-gradient(160deg, #0b2c48, #061624); }
 #ctOpts .opt em { font-style: normal; font-family: Verdana, Tahoma, sans-serif; font-weight: 700; background: #0008; padding: 0 .5em; border-radius: .6em; }
 .plr .ans { font-family: Verdana, Tahoma, sans-serif; font-weight: 700; padding: 0 .6em; }
 .plr .ans.y { color: #8dff9f; } .plr .ans.n { color: #ff9a9a; }
-.ct-z { display: flex; gap: .4em; }
+.ct-btns #ctMain { flex: 1 1 100%; min-height: calc(var(--u) * 150 * var(--su)); font-size: 1.9em; border-radius: .5em; }
+.ct-btns .btn.sm { min-height: calc(var(--u) * 44 * var(--su)); min-width: 0; font-size: .7em; padding: 0 .8em; opacity: .9; }
 #ctPl { display: grid; grid-template-columns: repeat(auto-fill, minmax(26em, 1fr)); gap: .4em; align-content: start; }
 #ctPl .plr { grid-template-columns: 1.3em 1fr auto auto; }
 #ctPl .plr .row { display: flex; gap: .3em; flex-wrap: nowrap; }
