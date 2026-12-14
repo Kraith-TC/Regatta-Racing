@@ -1,0 +1,15 @@
+/* ============================================================
+   TEACHER TAB (?ctl=1)
+   ============================================================ */
+body[data-mode="ctl"] { background: linear-gradient(160deg, #0b2c48, #061624); }
+#ctl { position: fixed; inset: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 14); padding: calc(var(--u) * 16); font-size: calc(var(--u) * 24 * var(--su)); }
+.ct-top { display: flex; align-items: center; gap: .6em; font-size: 1.2em; }
+.ct-top b { font-family: var(--disp); font-size: 1.4em; letter-spacing: .03em; }
+.ct-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.3fr 1fr; grid-template-rows: auto 1fr; gap: calc(var(--u) * 14); }
+.ct-q { padding: 1em; display: grid; gap: .5em; }
+#ctQt { font-size: 1.4em; font-weight: 900; }
+#ctAns { font-size: 1.3em; font-weight: 800; color: #7dffb0; }
+.ct-btns { display: flex; flex-wrap: wrap; gap: .6em; align-content: flex-start; }
+.ct-pl { grid-column: 1 / -1; padding: .8em; overflow-y: auto; }
+#ctPl { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 460), 1fr)); gap: .4em; }
+#ctHint { color: var(--soft); }

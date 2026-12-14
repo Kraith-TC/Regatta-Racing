@@ -1,0 +1,179 @@
+/* ============================================================
+   PHONE (player): join with a name, answer, use items
+   URL: ?room=CODE  (+ &fb=host for Firebase, &ps= for own PeerJS server, &net=local for tests)
+   ============================================================ */
+import {$, $$, el, fitText, clamp, mkCode} from '../core/util.js';
+import {t, setLang} from '../core/i18n.js';
+import {LS} from '../core/storage.js';
+import {ITEMS, GAME} from '../core/config.js';
+import {URLP, phonePeer, phoneConnect} from '../net/transport.js';
+
+const ROOM = (URLP.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const KEY = GAME + '_phone_' + ROOM;
+const PH = {peer: null, conn: null, pid: null, name: '', color: '#3db8ff', rank: 0, of: 0, q: null, deadline: 0, dur: 1, locked: false, paused: false, item: null, kicked: false, ctx: null};
+const SCR = ['phConnect', 'phJoin', 'phWait', 'phQ', 'phRes', 'phEnd'];
+function show(id) { SCR.forEach(s => $('#' + s).classList.toggle('hide', s !== id)); $('#phItem').classList.toggle('hide', !PH.pid || id === 'phJoin' || id === 'phConnect' || id === 'phEnd'); }
+function snd(kind) {
+  try {
+    if (!PH.ctx) PH.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const c = PH.ctx, o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime;
+    const map = {tap: [700, .06, 'square', .06], ok: [880, .25, 'sine', .25], bad: [180, .35, 'sawtooth', .15], item: [1320, .3, 'triangle', .2]};
+    const [f, d, ty, v] = map[kind] || map.tap; o.type = ty; o.frequency.value = f;
+    if (kind === 'ok' || kind === 'item') o.frequency.setValueAtTime(f * 1.5, t0 + .1);
+    g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d); o.connect(g).connect(c.destination); o.start(); o.stop(t0 + d);
+  } catch (e) {}
+}
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const send = m => { if (PH.conn && PH.conn.open) PH.conn.send(m); };
+function top() {
+  $('#phone').style.setProperty('--pc', PH.color);
+  $('#phName').textContent = PH.name || 'Answer Regatta';
+  $('#phRank').textContent = PH.rank ? `#${PH.rank}/${PH.of}` : '';
+}
+function me(m) { if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('item' in m) setItem(m.item); top(); }
+function setItem(it) {
+  const had = PH.item; PH.item = it || null;
+  const b = $('#phItem'); b.classList.toggle('none', !PH.item);
+  $('#phItemI').textContent = PH.item ? ITEMS[PH.item].icon : '🎁';
+  $('#phItemT').textContent = PH.item ? `${t(PH.item)} · ${t('pItem')}` : t('pNoItem');
+  if (PH.item && !had) { snd('item'); vib([40, 30, 40, 30, 120]); }
+}
+function texts() { $('#phNameIn').placeholder = t('pName'); $('#phGo').textContent = t('pJoin'); setItem(PH.item); }
+
+/* ---------- connection ---------- */
+function connect() {
+  show('phConnect'); $('#phConnMsg').textContent = t('pConn');
+  if (PH.peer && !PH.peer.destroyed) { openConn(); return; }
+  try { PH.peer = phonePeer(); } catch (e) { $('#phConnMsg').textContent = 'This browser cannot connect (WebRTC).'; return; }
+  PH.peer.on('open', openConn);
+  clearTimeout(PH.slowT);
+  PH.slowT = setTimeout(function chk() { if (PH.conn && PH.conn.open) return; $('#phConnMsg').textContent = PH.peer && PH.peer.open ? t('pSlowHost') : t('pSlowNet'); PH.slowT = setTimeout(chk, 6000); }, 12000);
+  PH.peer.on('error', e => {
+    if (e.type === 'peer-unavailable') { $('#phConnMsg').textContent = t('pNoRoom'); setTimeout(openConn, 3000); }
+    else if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(e.type)) { $('#phConnMsg').textContent = t('pLost'); setTimeout(() => { try { PH.peer.destroy(); } catch (x) {} PH.peer = null; connect(); }, 2500); }
+  });
+  PH.peer.on('disconnected', () => { try { PH.peer.reconnect(); } catch (e) {} });
+}
+function openConn() {
+  if (PH.kicked) return;
+  if (PH.conn) { try { PH.conn.close(); } catch (e) {} }
+  const c = phoneConnect(PH.peer, ROOM); PH.conn = c;
+  c.on('data', onMsg);
+  const lost = () => { if (PH.conn !== c || PH.kicked) return; PH.conn = null; show('phConnect'); $('#phConnMsg').textContent = t('pLost'); setTimeout(() => { if (!PH.conn) openConn(); }, 2000); };
+  c.on('close', lost); c.on('error', lost);
+  setTimeout(() => { if (PH.conn === c && !c.open) { try { c.close(); } catch (e) {} PH.conn = null; openConn(); } }, 9000);
+}
+function onMsg(m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.lang) { setLang(m.lang); texts(); }
+  switch (m.t) {
+    case 'hello': {
+      const saved = LS.get(KEY, null);
+      if (saved && saved.pid && saved.sid === m.sid) { PH.pid = saved.pid; PH.name = saved.name; send({t: 'join', pid: PH.pid, name: PH.name}); }
+      else { if (saved) LS.del(KEY); show('phJoin'); top(); }
+      break;
+    }
+    case 'reset': LS.del(KEY); Object.assign(PH, {pid: null, name: '', rank: 0, q: null}); setItem(null); $('#phNameIn').value = ''; show('phJoin'); top(); break;
+    case 'welcome': PH.pid = m.pid; me(m); LS.set(KEY, {pid: PH.pid, name: PH.name, sid: m.sid}); wait(m.phase === 'lobby'); break;
+    case 'wait': me(m); wait(m.lobby); break;
+    case 'q': me(m); question(m); break;
+    case 'ack': $('#phQm').textContent = '✔ ' + t('pSent'); break;
+    case 'pause': PH.paused = m.on; if (!m.on) { PH.deadline = performance.now() + m.remain; } $('#phQm').textContent = m.on ? t('pPaused') : (PH.locked ? t('pSent') : ''); break;
+    case 'res': me(m); result(m); break;
+    case 'pos': me(m); if (!$('#phWait').classList.contains('hide')) wait(false); break;
+    case 'item': setItem(m.item); break;
+    case 'hit': vib([200, 80, 200]); snd('bad'); break;
+    case 'end': me(m); end(m); break;
+    case 'full': show('phConnect'); $('.spin').classList.add('hide'); $('#phConnMsg').textContent = 'The race is full (15 boats).'; break;
+    case 'kicked': PH.kicked = true; LS.del(KEY); show('phConnect'); $('.spin').classList.add('hide'); $('#phConnMsg').textContent = t('pKicked'); break;
+  }
+}
+/* ---------- screens ---------- */
+function wait(lobby) {
+  $('#phBoat').style.background = PH.color;
+  $('#phWaitT').textContent = lobby ? t('pLane') : (PH.rank ? `${t('pPos')} #${PH.rank}/${PH.of}` : t('pWait'));
+  $('#phWaitM').textContent = t('pWait');
+  const r = $('#phRen'); r.innerHTML = '';
+  if (lobby) {   // students can fix a typo in their name before the race starts
+    const i = el('input', {class: 'ph-in', value: PH.name, maxlength: 16});
+    r.append(i, el('button', {class: 'btn', text: '✔', onclick: () => { const n = i.value.replace(/\s+/g, ' ').trim().slice(0, 16); if (n) send({t: 'rename', name: n}); }}));
+  }
+  show('phWait');
+}
+function question(m) {
+  PH.q = m; PH.locked = false; PH.paused = !!m.paused; PH.dur = Math.max(1, m.remain); PH.deadline = performance.now() + m.remain;
+  $('#phQn').textContent = `${t('q')} ${m.n}/${m.total}`;
+  $('#phHard').classList.toggle('hide', !m.hard); $('#phHard').textContent = '🎁 ' + t('hard');
+  $('#phQt').textContent = m.text; $('#phQm').textContent = '';
+  const box = $('#phOpts'); box.innerHTML = '';
+  if (m.typed) {
+    box.className = 'typed';
+    const inp = el('input', {type: 'text', maxlength: 80, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send', placeholder: t('pType'), class: 'ph-in'});
+    const go = el('button', {class: 'btn big go', text: '✔ ' + t('pSend')});
+    const sendIt = () => { const v = inp.value.trim(); if (!v || PH.locked || PH.paused) return; PH.locked = true; snd('tap'); vib(30); inp.disabled = go.disabled = true; $('#phQm').textContent = '…'; send({t: 'ans', qi: m.qi, text: v}); };
+    go.onclick = sendIt; inp.onkeydown = e => { if (e.key === 'Enter') sendIt(); };
+    box.append(inp, go); show('phQ'); fit(); setTimeout(() => inp.focus(), 150); return;
+  }
+  const longest = Math.max(...m.opts.map(o => String(o[1]).length));
+  box.className = m.opts.length <= 2 || longest > 16 ? 'n1' : '';
+  m.opts.forEach(([id, txt], i) => {
+    const b = el('button', {class: 'o o' + i}, el('span', {class: 'l', text: 'ABCD'[i]}), el('div', {class: 'ot'}, el('div', {text: txt})));
+    b.onclick = () => {
+      if (PH.locked || PH.paused) return; PH.locked = true; snd('tap'); vib(30);
+      b.classList.add('pick'); box.classList.add('locked'); $('#phQm').textContent = '…';
+      send({t: 'ans', qi: m.qi, c: id});
+    };
+    box.append(b);
+  });
+  show('phQ'); fit();
+}
+function fit() {
+  requestAnimationFrame(() => {
+    const u = Math.min(innerWidth / 100, innerHeight * .0062);
+    fitText($('#phQt'), 16 * u, 8);
+    const ds = $$('#phOpts .ot div'); ds.forEach(d => fitText(d, 12 * u, 8));
+    const mn = Math.min(...ds.map(d => parseFloat(d.style.fontSize) || 99)); if (isFinite(mn) && mn < 99) ds.forEach(d => d.style.fontSize = mn + 'px');
+  });
+}
+function timer() {
+  if (PH.q && !$('#phQ').classList.contains('hide') && !PH.paused) {
+    const left = PH.deadline - performance.now(); $('#phTi i').style.transform = `scaleX(${clamp(left / PH.dur, 0, 1)})`;
+    if (left <= 0 && !PH.locked) $('#phQm').textContent = t('pTooLate');
+  }
+  requestAnimationFrame(timer);
+}
+function result(m) {
+  $('#phRi').textContent = m.ok ? (m.place === 1 ? '⚡' : '✅') : m.answered ? '❌' : '⏰';
+  $('#phRt').textContent = m.ok ? t('pRight') : m.answered ? t('pWrong') : t('pNoAns');
+  $('#phRt').style.color = m.ok ? '#7dffb0' : '#ff9aa5';
+  $('#phRm').textContent = m.kind === 'boostFast' ? t('pBoostFast') : m.kind === 'boost' ? t('pBoost') : m.kind === 'slow' ? t('pSlow') : t('pCruise');
+  $('#phRc').innerHTML = '';
+  $('#phRc').append(el('div', {}, t('pCorrect') + ' ', el('span', {class: 'ok', text: m.correct})), el('div', {class: 'num', text: `${t('pPos')} #${m.rank}/${m.of}`}));
+  if (m.item) $('#phRc').append(el('div', {text: `🎁 ${t('pGot')} ${ITEMS[m.item].icon} ${t(m.item)}`}));
+  m.ok ? (snd('ok'), vib(80)) : (snd('bad'), vib([100, 60, 100]));
+  show('phRes');
+}
+function end(m) {
+  $('#phEi').textContent = m.place === 1 ? '🏆' : m.place <= 3 ? ['', '🥇', '🥈', '🥉'][m.place] : '🏁';
+  $('#phEt').textContent = m.place === 1 ? t('pWin') : `${t('pRank')} #${m.place}/${m.of}`;
+  $('#phEc').innerHTML = ''; $('#phEc').append(el('div', {class: 'num', text: `✓ ${m.correct}/${m.total}`}), el('div', {text: `🏆 ${m.winner}`}));
+  if (m.place === 1) vib([80, 50, 80, 50, 200]);
+  show('phEnd');
+}
+export function initPhone() {
+  document.body.dataset.mode = 'phone'; $('#phone').classList.remove('hide');
+  document.title = 'Answer Regatta · ' + ROOM;
+  setLang('en'); texts(); top();
+  $('#phGo').onclick = () => {
+    const n = $('#phNameIn').value.replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (!n) { $('#phNameIn').focus(); $('#phNameIn').style.borderColor = '#ff4d5e'; return; }
+    snd('tap'); PH.name = n; PH.pid = PH.pid || ('p_' + mkCode(10));
+    try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+    send({t: 'join', pid: PH.pid, name: n});
+  };
+  $('#phNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#phGo').click(); });
+  $('#phItem').onclick = () => { if (!PH.item) return; snd('tap'); vib(60); send({t: 'use'}); };
+  addEventListener('resize', () => { if (PH.q) fit(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (!PH.conn || !PH.conn.open) && !PH.kicked) connect(); });
+  connect(); requestAnimationFrame(timer);
+}

@@ -1,0 +1,34 @@
+// Unit tests for the question bank parser (same CSV format as Answer Clash). Run: node --test tests/
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parseBank, bankToCSV, typedOk} from '../src/js/core/questions.js';
+
+test('sample bank parses with hard questions', () => {
+  const {qs, errs} = parseBank(readFileSync(new URL('../data/questions-sample.csv', import.meta.url), 'utf8'));
+  assert.equal(errs.length, 0); assert.ok(qs.length >= 20); assert.ok(qs.some(q => q.hard));
+  assert.equal(qs[0].opts[0], 'goes');
+});
+test('quoted commas and doubled quotes', () => {
+  const {qs} = parseBank('question,correct,wrong1,wrong2,wrong3,hard\n"If it rains, we ___ at home.",will stay,stayed,would stay,staying,x\n"Opposite of ""cheap""",expensive,cheaper,free,small,');
+  assert.equal(qs[0].q, 'If it rains, we ___ at home.'); assert.equal(qs[0].hard, true);
+  assert.equal(qs[1].q, 'Opposite of "cheap"'); assert.equal(qs[1].hard, false);
+});
+test('typed answers (no wrong options) and alternatives', () => {
+  const {qs} = parseBank('What colour is the sky?,blue / light blue');
+  assert.equal(qs[0].typed, true); assert.ok(typedOk(qs[0], ' Blue! ')); assert.ok(typedOk(qs[0], 'light blue')); assert.ok(!typedOk(qs[0], 'red'));
+});
+test('hint letters: missing part counts', () => {
+  const {qs} = parseBank('She is very n___ .,nice');
+  assert.ok(typedOk(qs[0], 'nice')); assert.ok(typedOk(qs[0], 'ice'));
+});
+test('tab, pipe and JSON input', () => {
+  assert.equal(parseBank('Q1\tA\tB\tC\tD').qs.length, 1);
+  assert.equal(parseBank('Q1|A|B|C|D|hard').qs[0].hard, true);
+  assert.equal(parseBank('[{"question":"Q","answer":"A","wrong":["B","C"]}]').qs[0].opts.length, 3);
+});
+test('CSV export round-trips', () => {
+  const a = parseBank('"Hi, you",x,y,z,w,x\nType it,cat / kitten').qs;
+  const b = parseBank(bankToCSV(a)).qs;
+  assert.deepEqual(b.map(q => [q.q, q.opts[0], q.hard, !!q.typed]), a.map(q => [q.q, q.opts[0], q.hard, !!q.typed]));
+});

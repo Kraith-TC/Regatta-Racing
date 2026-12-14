@@ -1,0 +1,121 @@
+/* ============================================================
+   HOST INIT (the TV tab; also a complete single-tab game when opened plainly)
+   ?tv=1 hides every teacher button (the teacher tab ?ctl=1 drives it)
+   ============================================================ */
+import {G, saveP, loadSession, reloadBank, loadPrefs, KEY_P} from './state.js';
+import {$, $$} from '../core/util.js';
+import {t, setLang, getLang} from '../core/i18n.js';
+import {AU} from '../core/audio.js';
+import {LS} from '../core/storage.js';
+import {URLP} from '../net/transport.js';
+import {SCENE} from '../scene/scene.js';
+import * as E from './engine.js';
+import {UI, computeK, applySizes, phoneLink} from './ui.js';
+import {startHost, kick} from './net.js';
+import {openSettings, buildSettings, setSettingsHooks, openSize, showHowto, makeDraggable} from './settings.js';
+
+const IS_TV = URLP.get('tv') === '1';
+
+export function applyPrefs(what = 'all') {
+  const P = G.P;
+  setLang(P.lang); document.body.dataset.theme = P.theme; applySizes(); AU.setVol();
+  if (SCENE.ok && (what === 'all' || what === 'theme') && SCENE.themeName !== P.theme) SCENE.setTheme(P.theme);
+  if (SCENE.ok && (what === 'all' || what === 'quality')) SCENE.setAutoQuality(P.quality);
+  if (what === 'size-live' || what === 'size') { UI._qKey = null; }
+  UI._qKey = null; UI.renderAll();
+}
+const BTN = {
+  bMain: () => { if (G.S.phase === 'end') { if ($('#winner').classList.contains('hide')) UI.showWinner(); else UI.hideWinner(); } else E.mainAction(); },
+  bPause: () => E.togglePause(),
+  bUndo: () => E.undo(),
+  bPlayers: () => UI.openPlayers(),
+  bSet: () => openSettings(),
+  bHow: () => showHowto(0),
+  bSize: () => openSize(),
+  bMute: () => UI.toggleMute(),
+  bLang: () => UI.toggleLang(),
+  bFull: () => toggleFull(),
+  bNew: async () => { if (await UI.confirm(t('confirmNew'))) E.newGame(); },
+  bEnd: async () => { if (G.S.phase !== 'lobby' && await UI.confirm(t('confirmEnd'))) E.endGame(); },
+  bBots: () => E.addBots(2),
+  bNoBots: () => E.clearBots(),
+  wBack: () => UI.hideWinner(),
+  wNew: () => E.newGame(),
+};
+export function toggleFull() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.(); }
+
+/* ---------- link with the teacher tab ---------- */
+let CHN = null;
+function snap() {
+  const s = G.S, q = E.curQ();
+  return {t: 'snap', phase: s.phase, qi: s.qi, total: s.order.length, paused: s.paused, room: G.P.room, net: G.NET.status, link: phoneLink(),
+    q: q ? q.q : '', ans: q ? (q.typed ? q.answers.join(' / ') : q.opts[0]) : '', hard: s.hard, nAns: Object.keys(s.ans).length, nOn: E.onlineIds().length, undo: G.undo.length,
+    players: Object.entries(s.players).map(([pid, p]) => ({pid, name: p.name, color: UI.color(p), prog: +p.prog.toFixed(2), online: p.online || p.bot, bot: p.bot, item: p.item, correct: p.correct})),
+    F: s.F, bank: G.BANK.length};
+}
+function initTvLink() {
+  if (!('BroadcastChannel' in window)) return;
+  CHN = new BroadcastChannel('answerregatta-ctl');
+  CHN.onmessage = e => {
+    const m = e.data || {};
+    if (m.t === 'ping') CHN.postMessage(snap());
+    else if (m.t === 'cmd') {
+      AU.init();
+      const c = m.c;
+      if (c === 'main') BTN.bMain(); else if (c === 'pause') E.togglePause(); else if (c === 'undo') E.undo();
+      else if (c === 'new') E.newGame(); else if (c === 'end') E.endGame(); else if (c === 'bots') E.addBots(2); else if (c === 'nobots') E.clearBots();
+      else if (c === 'nudge') E.nudge(m.pid, m.d); else if (c === 'kick') kick(m.pid); else if (c === 'kickoff') E.kickOffline();
+      else if (c === 'clearPlayers') E.clearPlayers(); else if (c === 'full') toggleFull();
+      CHN.postMessage(snap());
+    }
+  };
+  setInterval(() => CHN.postMessage(snap()), 500);
+}
+/* settings changed in the teacher tab: reload them here */
+function onStorage(e) {
+  if (e.key !== KEY_P) return;
+  const old = G.P, np = loadPrefs(LS.get(KEY_P, {}));
+  G.P = np; AU.bind(np);
+  if (np.bank !== old.bank) { reloadBank(); }
+  if (np.fbUrl !== old.fbUrl || np.peerServer !== old.peerServer || np.room !== old.room) startHost();
+  applyPrefs('all');
+}
+
+export async function initHost() {
+  const P = G.P;
+  document.body.dataset.mode = 'host'; if (IS_TV) document.body.classList.add('tv');
+  setLang(P.lang); computeK(); applySizes(); document.body.dataset.theme = P.theme;
+  G.S = loadSession(); reloadBank();
+  if (!G.S.order.length) G.S.F = E.finishFor(P.maxQ > 0 ? Math.min(P.maxQ, G.BANK.length) : G.BANK.length);
+  AU.bind(P); AU.loadUploads();
+  const stage = $('#stage');
+  const ok = SCENE.init($('#gl'), {getFree: () => { const r = stage.getBoundingClientRect(); return {x: r.left, y: r.top, w: Math.max(50, r.width), h: Math.max(50, r.height)}; }, tags: $('#tags'), theme: P.theme, quality: P.quality});
+  if (!ok) $('#nogl').classList.remove('hide');
+  if (ok) { SCENE.setCourse(Math.max(2, Object.keys(G.S.players).length), G.S.F); E.syncScene(); for (const [pid, p] of Object.entries(G.S.players)) { SCENE.snap(pid, p.prog); if (p.shield >= 0) SCENE.shield(pid, true); } }
+  for (const [id, fn] of Object.entries(BTN)) { const b = $('#' + id); if (b) b.onclick = () => { AU.init(); AU.play('click'); fn(); }; }
+  $$('[data-close]').forEach(b => b.onclick = () => b.closest('.ovl, #sizeP').classList.add('hide'));
+  makeDraggable($('#sizeP'), $('#sizeP .drag'));
+  setSettingsHooks({
+    changed: what => { if (what === 'size-live') { applySizes(); UI.fitQ(); return; } applyPrefs(what === 'theme' || what === 'quality' ? what : 'all'); },
+    bank: () => { reloadBank(); if (G.S.phase === 'lobby') G.S.F = E.finishFor(P.maxQ > 0 ? Math.min(G.P.maxQ, G.BANK.length) : G.BANK.length); UI.renderAll(); },
+    network: () => startHost(),
+    confirm: txt => UI.confirm(txt),
+    clearPlayers: async () => { if (await UI.confirm(t('clearP') + '?')) E.clearPlayers(); },
+  });
+  addEventListener('resize', () => { computeK(); UI._qKey = null; UI.renderAll(); });
+  addEventListener('storage', onStorage);
+  addEventListener('pointerdown', () => AU.init(), {once: true});
+  addEventListener('keydown', e => {
+    if (e.target.matches('input, textarea')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'f') toggleFull(); else if (k === 'm') UI.toggleMute(); else if (k === 'u') E.undo(); else if (k === 'p') E.togglePause();
+    else if (k === ' ' || k === 'enter') { e.preventDefault(); BTN.bMain(); }
+    else if (k === 'escape') $$('.ovl, #sizeP').forEach(o => o.classList.add('hide'));
+  });
+  setInterval(E.tick, 100); UI.timerLoop();
+  initTvLink(); startHost(); applyPrefs('all');
+  if (G.S.phase === 'end') UI.showWinner();
+  if (!P.howtoSeen && !IS_TV) showHowto(0);
+  window.__AR = {G, E, SCENE, UI};   // handy for tests / console
+  void getLang; void saveP; void buildSettings;
+}

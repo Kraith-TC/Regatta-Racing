@@ -1,0 +1,201 @@
+/* ============================================================
+   HOST UI (HTML over the 3D canvas): header, question panel, lobby,
+   leaderboard, mini map, banners, winner card, players panel
+   ============================================================ */
+import {G, saveP, ranking, laneOrder} from './state.js';
+import {BOAT_COLORS, ITEMS} from '../core/config.js';
+import {$, $$, el, esc, fitText, clamp} from '../core/util.js';
+import {t, getLang, setLang} from '../core/i18n.js';
+import {qrSVG} from '../core/qr.js';
+import {AU} from '../core/audio.js';
+import {fbBase, fbHostName} from '../net/firebase-relay.js';
+import {LOCAL} from '../net/transport.js';
+import {SCENE} from '../scene/scene.js';
+import * as E from './engine.js';
+import {kick} from './net.js';
+
+const S = () => G.S, P = () => G.P;
+const NET_LABEL = {online: 'online', connecting: 'connecting', error: 'offline'};
+
+export function baseUrl() {
+  if (/^https?:/.test(location.protocol)) return location.origin + location.pathname;
+  return (P().phoneUrl || '').trim().split('?')[0];
+}
+export function phoneLink() {
+  const b = baseUrl(); if (!b) return '';
+  let u = `${b}?room=${P().room}`;
+  if (LOCAL) u += '&net=local';
+  else if (fbBase(P().fbUrl)) u += '&fb=' + encodeURIComponent(fbHostName(P().fbUrl));
+  else if (P().peerServer) u += '&ps=' + encodeURIComponent(P().peerServer);
+  return u;
+}
+export function computeK() {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  document.documentElement.style.setProperty('--k', k.toFixed(4));
+}
+const crowd = () => { const n = G.S ? Object.keys(G.S.players).length : 0; return n > 10 ? .78 : n > 6 ? .9 : 1; };
+export function applySizes() {
+  const z = P().sizes, r = document.documentElement.style;
+  r.setProperty('--su', z.ui / 100); r.setProperty('--sq', z.q / 100); r.setProperty('--sb', z.board / 100); r.setProperty('--st', z.tags / 100 * crowd());
+}
+
+export const UI = {
+  color: p => BOAT_COLORS[p.lane % BOAT_COLORS.length],
+  _fitQ: 0,
+  renderAll() {
+    if (!S()) return;
+    applySizes();
+    this.renderTop(); this.renderNet();
+    const ph = S().phase, lobby = ph === 'lobby';
+    $('#lobby').classList.toggle('hide', !lobby);
+    $('#qPanel').classList.toggle('hide', lobby || ph === 'countdown' || S().qi < 0);
+    if (lobby) this.renderLobby(); else if (S().qi >= 0) this.renderQuestion();
+    this.renderBoard(); this.renderMini();
+    $('#msg').classList.add('hide');
+    if (!$('#players').classList.contains('hide')) this.renderPlayers();
+  },
+  renderTop() {
+    const s = S(), ph = s.phase;
+    $('#qNum').textContent = s.qi >= 0 && ph !== 'lobby' ? `${t('q')} ${s.qi + 1} ${t('of')} ${s.order.length}` : t('sub');
+    const main = $('#bMain');
+    main.textContent = {lobby: '▶ ' + t('start'), countdown: '…', question: '⏭ ' + t('skip'), review: s.qi + 1 >= s.order.length ? '🏁 ' + t('end') : '▶ ' + t('next'), end: '🏆 ' + t('winner')}[ph];
+    main.disabled = ph === 'countdown';
+    const pb = $('#bPause'); pb.classList.toggle('hide', ph !== 'question'); pb.textContent = s.paused ? '▶ ' + t('resume') : '⏸ ' + t('pause');
+    $('#bUndo').disabled = !G.undo.length;
+    $('#bMute').textContent = P().mute ? '🔇' : '🔊';
+    $('#bLang').textContent = getLang() === 'en' ? 'VI' : 'EN';
+  },
+  renderNet() {
+    const st = G.NET.status, n = $('#net');
+    n.className = 'chip ' + (st === 'online' ? 'on' : st === 'error' ? 'err' : '');
+    n.textContent = (st === 'online' ? '🟢 ' : st === 'error' ? '🔴 ' : '🟡 ') + (st === 'online' && P().room ? P().room : t(NET_LABEL[st] || 'connecting'));
+    n.title = t(NET_LABEL[st] || 'connecting');
+  },
+  renderLobby() {
+    const link = phoneLink();
+    if (this._qrFor !== link) { this._qrFor = link; $('#qr').innerHTML = link ? qrSVG(link) : ''; }
+    $('#lbTitle').textContent = t('join'); $('#lbSub').textContent = t('scan');
+    $('#lbRoomL').textContent = t('room'); $('#lbRoom').textContent = P().room || '…';
+    $('#lbLink').textContent = link || '(Settings → Network → web address)';
+    $('#bBots').textContent = '🤖 ' + t('addBots'); $('#bNoBots').textContent = t('clearBots');
+    $('#bNoBots').classList.toggle('hide', !Object.values(S().players).some(p => p.bot));
+    const list = laneOrder();
+    $('#lbPh').textContent = `${t('players')}: ${list.length}/15`;
+    const box = $('#lbList'); box.innerHTML = '';
+    if (!list.length) box.append(el('div', {class: 'info', text: t('noPlayers')}));
+    for (const [, p] of list) { const c = el('span', {class: 'pchip' + (p.online || p.bot ? '' : ' off')}, el('i'), p.name); c.style.setProperty('--c', this.color(p)); box.append(c); }
+  },
+  renderQuestion() {
+    const s = S(), q = E.curQ(); if (!q) return;
+    $('#qHard').classList.toggle('hide', !s.hard); $('#qHard').textContent = '🎁 ' + t('hard');
+    const key = [s.qi, s.order[s.qi], (s.perm || []).join(''), getLang()].join(':');
+    if (this._qKey !== key) {
+      this._qKey = key;
+      $('#qText').textContent = q.q;
+      const box = $('#qOpts'); box.innerHTML = ''; box.className = q.typed ? 'typed' : '';
+      if (q.typed) box.append(el('div', {class: 'opt o3', 'data-i': 0}, el('span', {class: 'L', text: '✎'}), el('div', {class: 'T'}, el('div', {text: s.phase === 'question' ? '…' : q.answers.join(' / ')}))));
+      else (s.perm || q.opts.map((_, i) => i)).forEach((oi, k) => box.append(el('div', {class: 'opt o' + k, 'data-i': oi}, el('span', {class: 'L', text: 'ABCD'[k]}), el('div', {class: 'T'}, el('div', {text: q.opts[oi]})))));
+      this.fitQ();
+    }
+    const rev = s.phase !== 'question';
+    $$('#qOpts .opt').forEach(o => { const right = +o.dataset.i === 0; o.classList.toggle('right', rev && right); o.classList.toggle('dim', rev && !right); });
+    if (q.typed && rev) { const d = $('#qOpts .T div'); if (d.textContent !== q.answers.join(' / ')) { d.textContent = q.answers.join(' / '); this.fitQ(); } }
+    this.renderAnswered();
+  },
+  fitQ() {
+    cancelAnimationFrame(this._fitQ);
+    this._fitQ = requestAnimationFrame(() => {
+      const k = innerHeight / 1080, sq = P().sizes.q / 100;
+      fitText($('#qText'), 80 * k * sq, 12);
+      const ds = $$('#qOpts .T div'); ds.forEach(d => fitText(d, 40 * k * sq, 10));
+      const mn = Math.min(...ds.map(d => parseFloat(d.style.fontSize) || 99)); if (isFinite(mn)) ds.forEach(d => d.style.fontSize = mn + 'px');
+    });
+  },
+  renderAnswered() {
+    const s = S(), on = E.onlineIds().length, n = Object.keys(s.ans).length;
+    $('#qCount').textContent = s.phase === 'question' ? `${n}/${on} ${t('answered')}` : '';
+  },
+  /** after a question: highlight the answer, list the fastest sailors */
+  reveal() {
+    this.renderQuestion(); this.banner(t('timeUp'), 'time');
+    const s = S(), r = (s.lastRes && s.lastRes.right) || [];
+    r.slice(0, 3).forEach((pid, i) => { const p = s.players[pid]; if (p) setTimeout(() => this.feed(`${['🥇', '🥈', '🥉'][i]} ${p.name}${i === 0 ? ' · ' + t('fastest') : ''}`, this.color(p)), 300 + i * 250); });
+  },
+  renderBoard() {
+    const s = S(), r = ranking(); $('#bdH').textContent = '🏁 ' + t('pos');
+    const ol = $('#bdList'); ol.innerHTML = '';
+    const n = Math.max(r.length, 5);
+    ol.style.setProperty('--fs', `calc(var(--u) * ${clamp(26 - (n - 8) * 1.1, 16, 26).toFixed(1)} * var(--sb))`);
+    r.forEach((pid, i) => {
+      const p = s.players[pid];
+      const li = el('li', {class: (i === 0 ? 'lead' : '') + (p.online || p.bot ? '' : ' off')},
+        el('span', {class: 'r', text: i + 1}), el('span', {class: 'd'}), el('span', {class: 'n', text: p.name}),
+        el('span', {class: 'x', text: (p.shield >= 0 ? '🛡️' : '') + (p.item ? ITEMS[p.item].icon : '')}));
+      li.style.setProperty('--c', this.color(p)); ol.append(li);
+    });
+  },
+  renderMini() {
+    const s = S(), box = $('#miniDots'); box.innerHTML = '';
+    for (const [, p] of laneOrder()) { const d = el('i', {title: p.name}); d.style.setProperty('--c', this.color(p)); d.style.left = clamp(p.prog / (s.F || 1), 0, 1) * 100 + '%'; box.append(d); }
+  },
+  banner(txt, cls = '') {
+    const b = $('#banner'); b.className = ''; void b.offsetWidth; b.textContent = txt; b.className = 'show ' + cls;
+  },
+  feed(txt, color = '#fff') {
+    const d = el('div', {text: txt}); d.style.setProperty('--c', color); $('#feed').prepend(d);
+    setTimeout(() => d.remove(), 5000); while ($('#feed').children.length > 5) $('#feed').lastChild.remove();
+  },
+  say(msg) { const m = $('#msg'); m.textContent = msg; m.classList.remove('hide'); clearTimeout(this._sayT); this._sayT = setTimeout(() => m.classList.add('hide'), 4000); },
+  showWinner() {
+    const s = S(), p = s.players[s.winner]; if (!p) return;
+    $('#wName').textContent = p.name; $('#wSub').textContent = t('winnerSub');
+    $('#winner').style.setProperty('--wc', this.color(p));
+    $('#wBack').textContent = t('backBoard'); $('#wNew').textContent = '🆕 ' + t('newGame');
+    $('#winner').classList.remove('hide');
+  },
+  hideWinner() { $('#winner').classList.add('hide'); SCENE.clearFocus(); },
+  /** big custom confirm (never window.confirm) */
+  confirm(text) {
+    return new Promise(res => {
+      $('#cfText').textContent = text; $('#cfYes').textContent = t('yes'); $('#cfNo').textContent = t('no');
+      $('#confirm').classList.remove('hide');
+      const done = v => { $('#confirm').classList.add('hide'); res(v); };
+      $('#cfYes').onclick = () => done(true); $('#cfNo').onclick = () => done(false);
+    });
+  },
+  /* ---------- players panel (rename, nudge, kick) ---------- */
+  openPlayers() { $('#players').classList.remove('hide'); this.renderPlayers(); },
+  renderPlayers() {
+    const s = S(), body = $('#plBody'); $('#plTitle').textContent = '👥 ' + t('fix');
+    if (body.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // don't rebuild while typing
+    body.innerHTML = '';
+    const tools = el('div', {class: 'row'},
+      el('button', {class: 'btn', text: '🤖 ' + t('addBots'), onclick: () => E.addBots(2)}),
+      el('button', {class: 'btn', text: t('clearBots'), onclick: () => E.clearBots()}),
+      el('button', {class: 'btn', text: t('kickOff'), onclick: () => E.kickOffline()}));
+    body.append(tools);
+    for (const pid of ranking()) {
+      const p = s.players[pid];
+      const name = el('input', {value: p.name, maxlength: 16}); name.onchange = () => { p.name = name.value.trim().slice(0, 16) || p.name; E.syncScene(); this.renderAll(); };
+      const row = el('div', {class: 'plr'}, el('span', {text: p.online || p.bot ? '🟢' : '⚪'}), name,
+        el('div', {class: 'row'},
+          el('button', {class: 'btn', text: '⏪', title: '-1', onclick: () => E.nudge(pid, -1)}),
+          el('button', {class: 'btn', text: '⏩', title: '+1', onclick: () => E.nudge(pid, 1)}),
+          el('button', {class: 'btn warn', text: '✕', onclick: () => kick(pid)})));
+      row.style.setProperty('--c', this.color(p)); body.append(row);
+    }
+  },
+  /** timer bar + clock, every frame */
+  timerLoop() {
+    const s = S();
+    if (s && s.phase === 'question') {
+      const left = E.remaining(), k = clamp(left / s.qDur, 0, 1);
+      $('#qBar i').style.transform = `scaleX(${k})`;
+      const sec = Math.ceil(left / 1000); const c = $('#qClock'); c.textContent = sec; c.classList.toggle('low', sec <= 5);
+    } else if (s && s.phase === 'review') { $('#qBar i').style.transform = 'scaleX(0)'; $('#qClock').textContent = '✔'; $('#qClock').classList.remove('low'); }
+    requestAnimationFrame(() => this.timerLoop());
+  },
+  toggleLang() { P().lang = getLang() === 'en' ? 'vi' : 'en'; setLang(P().lang); saveP(); this._qKey = null; this.renderAll(); },
+  toggleMute() { P().mute = !P().mute; AU.setVol(); saveP(); this.renderTop(); },
+};
+export {esc};
