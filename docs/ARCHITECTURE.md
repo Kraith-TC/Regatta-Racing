@@ -29,8 +29,9 @@ phone link gets `&fb=`), and a BroadcastChannel relay (`?net=local`) used by the
 
 ## 3D scene (`scene/`)
 
-- `scene.js`: renderer, camera, sky (three.js `Sky`) or night dome, sea (three.js `Water` with reflections on
-  *High*, a light normal-mapped material on *Light*; *Auto* drops to Light when FPS < 26), boats, tags, camera.
+- `scene.js`: renderer, camera, sky (three.js `Sky`) or night dome, boats, tags. *Light* graphics lowers the
+  pixel ratio; *Auto* switches to Light when FPS < 26.
+- `water.js`: stylized tropical sea shader (scrolling ripple normals, fresnel sky colour, sun glints), tinted per theme.
 - The camera uses `setViewOffset` so the pack is centred in the free area left by the HTML panels, and its
   distance fits both the spread of the boats and the number of lanes.
 - `boat.js`: speedboat built from code. `fx.js`: pooled particles + instanced foam (wakes). `course.js`: gates,

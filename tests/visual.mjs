@@ -11,12 +11,12 @@ await mkdir(out, {recursive: true});
 const server = createServer(async (q, r) => r.writeHead(200, {'content-type': 'text/html'}).end(await readFile(join(root, 'dist/index.html')))).listen(0);
 const base = `http://localhost:${server.address().port}/?net=local`;
 const browser = await chromium.launch({args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
-const cases = [
+const ONLY = process.argv[2]; const cases0 = [
   {name: '1080-day-en', w: 1920, h: 1080, prefs: {theme: 'day', lang: 'en'}, n: 15},
   {name: '4k-sunset-vi', w: 3840, h: 2160, prefs: {theme: 'sunset', lang: 'vi'}, n: 8},
   {name: 'small-night', w: 1100, h: 700, prefs: {theme: 'night', lang: 'en'}, n: 6},
   {name: '1080-low', w: 1920, h: 1080, prefs: {theme: 'day', quality: 'low'}, n: 6},
-];
+]; const cases = ONLY ? cases0.filter(c => c.name.includes(ONLY)) : cases0;
 let bad = 0;
 for (const c of cases) {
   const ctx = await browser.newContext({viewport: {width: c.w, height: c.h}}), pg = await ctx.newPage();

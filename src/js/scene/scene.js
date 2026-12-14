@@ -6,9 +6,9 @@
    The game logic lives in host/engine.js; this file only draws.
    ============================================================ */
 import * as THREE from 'three';
-import {Water} from 'three/addons/objects/Water.js';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {waterNormals, softDot} from './textures.js';
+import {makeSea} from './water.js';
 import {makeBoat, BOAT_LEN} from './boat.js';
 import {Particles, Foam} from './fx.js';
 import {Course, LANE_W} from './course.js';
@@ -17,9 +17,9 @@ import {makeItemBox, makeRocket, makeBanana, makeShield, itemIcon} from './items
 export const UNIT = 6;
 const CAM_DIR = new THREE.Vector3(-.45, .5, 1).normalize(), ELEV = Math.asin(CAM_DIR.y);   // world units per "step" of progress
 const THEMES = {
-  day: {elev: 30, azi: 205, turb: 4, ray: 1.4, mie: .004, mieG: .8, exp: .52, water: '#0b5f80', fog: '#b9d6e6', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2},
-  sunset: {elev: 3.2, azi: 248, turb: 9, ray: 3, mie: .006, mieG: .92, exp: .45, water: '#20405f', fog: '#d9a07a', sun: '#ffbe85', hemi: ['#ffcfa8', '#2a2440', .9], dir: 2.4},
-  night: {night: true, elev: 24, azi: 200, exp: .85, water: '#06213c', fog: '#0c1330', sun: '#b8d4ff', hemi: ['#5a6ec0', '#0a0f22', .7], dir: .9},
+  day: {elev: 38, azi: 205, turb: 1.6, ray: 2.4, mie: .003, mieG: .8, exp: .55, sea: ['#0a6a96', '#1ec8cf', '#9fdcff'], fog: '#bfe3f2', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2},
+  sunset: {elev: 3.2, azi: 248, turb: 9, ray: 3, mie: .006, mieG: .92, exp: .45, sea: ['#173a63', '#2b8a9a', '#ffb98a'], fog: '#d9a07a', sun: '#ffbe85', hemi: ['#ffcfa8', '#2a2440', .9], dir: 2.4},
+  night: {night: true, elev: 24, azi: 200, exp: .85, sea: ['#041a33', '#0d4f73', '#3b3f8f'], fog: '#0c1330', sun: '#b8d4ff', hemi: ['#5a6ec0', '#0a0f22', .7], dir: .9},
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -95,24 +95,13 @@ export const SCENE = {
   },
   setQuality(q) {
     this.quality = q;
-    const high = q !== 'low';
-    if (this.water) { this.scene.remove(this.water); this.water.geometry.dispose(); this.water.material.dispose(); }
-    const geo = new THREE.PlaneGeometry(8000, 8000);
-    if (high) {
-      this.water = new Water(geo, {textureWidth: 512, textureHeight: 512, waterNormals: this.normals, sunDirection: this.sunDir.clone(), sunColor: 0xffffff, waterColor: 0x0b5f80, distortionScale: 2.4, fog: true});
-      this.water.material.uniforms.size.value = 2.2;
-    } else {
-      const nm = this.normals.clone(); nm.repeat.set(500, 500); nm.wrapS = nm.wrapT = THREE.RepeatWrapping; nm.needsUpdate = true;
-      this.water = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: '#0b5f80', roughness: .08, metalness: .1, normalMap: nm, normalScale: new THREE.Vector2(.55, .55)}));
-    }
-    this.water.rotation.x = -Math.PI / 2; this.water.renderOrder = 0; this.scene.add(this.water);
+    if (!this.water) { this.water = makeSea(this.normals); this.water.renderOrder = 0; this.scene.add(this.water); }
     this.applyWaterTheme(); this.resize();
   },
   applyWaterTheme() {
-    const T = this.T, w = this.water;
-    if (w.material.uniforms) {
-      const u = w.material.uniforms; u.waterColor.value.set(T.water); u.sunColor.value.set(T.night ? '#9fb8ff' : T.sun); u.sunDirection.value.copy(this.sunDir);
-    } else { w.material.color.set(T.water).offsetHSL(0, 0, T.night ? .02 : .06); }
+    const T = this.T, u = this.water.material.uniforms;
+    u.uDeep.value.set(T.sea[0]); u.uShallow.value.set(T.sea[1]); u.uSky.value.set(T.sea[2]);
+    u.uSun.value.set(T.night ? '#cfe0ff' : T.sun); u.uSunDir.value.copy(this.sunDir); u.uGlint.value = T.night ? .6 : 1;
   },
   resize() {
     if (!this.r) return;
@@ -288,8 +277,7 @@ export const SCENE = {
       this.box.userData.box.rotation.set(t * .6, t * .9, 0); this.box.userData.halo.rotation.z = t;
     }
     this.fx.update(dt); this.foam.update(dt);
-    if (this.water.material.uniforms) this.water.material.uniforms.time.value += dt * .55;
-    else { const nm = this.water.material.normalMap; nm.offset.x += dt * .004; nm.offset.y += dt * .002; }
+    this.water.material.uniforms.uT.value += dt;
     this.updateCamera(dt, minX, maxX);
     this.r.render(this.scene, this.cam);
     this.updateTags();

@@ -1,0 +1,53 @@
+/* ============================================================
+   SEA: stylized tropical water shader
+   two scrolling ripple normal maps, deep/shallow colour by view angle,
+   sky-colour fresnel, sun glints, soft sparkle; tinted per theme.
+   (Cheaper and brighter than a mirror reflection on classroom laptops.)
+   ============================================================ */
+import * as THREE from 'three';
+
+export function makeSea(normals) {
+  const mat = new THREE.ShaderMaterial({
+    fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+      uT: {value: 0}, uN: {value: normals},
+      uDeep: {value: new THREE.Color('#0a6f9a')}, uShallow: {value: new THREE.Color('#25d0d0')},
+      uSky: {value: new THREE.Color('#8fd3ff')}, uSun: {value: new THREE.Color('#ffffff')}, uSunDir: {value: new THREE.Vector3(0, 1, 0)},
+      uScale: {value: .045}, uGlint: {value: 1},
+    }]),
+    vertexShader: `
+      varying vec3 vW; varying vec3 vV;
+      #include <fog_pars_vertex>
+      void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; vV = cameraPosition - w.xyz;
+        vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      uniform float uT, uScale, uGlint; uniform sampler2D uN; uniform vec3 uDeep, uShallow, uSky, uSun, uSunDir;
+      varying vec3 vW; varying vec3 vV;
+      #include <fog_pars_fragment>
+      vec3 nrm(vec2 p){ return texture2D(uN, p).xyz * 2. - 1.; }
+      void main(){
+        vec2 p = vW.xz * uScale;
+        vec3 n1 = nrm(p + vec2(uT * .018, uT * .011)), n2 = nrm(p * 1.9 + vec2(-uT * .013, uT * .021)), n3 = nrm(p * .37 + vec2(uT * .004, -uT * .006));
+        vec3 n = normalize(vec3(n1.x + n2.x + n3.x * 1.4, 7., n1.y + n2.y + n3.y * 1.4));
+        vec3 V = normalize(vV);
+        float fres = pow(1. - max(dot(n, V), 0.), 3.);
+        float dist = length(vV);
+        vec3 water = mix(uShallow, uDeep, clamp(.35 + .45 * (1. - V.y) + n.x * .15, 0., 1.));
+        vec3 col = mix(water, uSky, clamp(fres * .85, 0., .7));
+        vec3 R = reflect(-V, n);
+        float s = max(dot(R, normalize(uSunDir)), 0.);
+        col += uSun * (pow(s, 180.) * 2.2 + pow(s, 24.) * .18) * uGlint;
+        float sparkle = smoothstep(.985, 1., n2.y * n1.y) * clamp(1. - dist / 260., 0., 1.);
+        col += vec3(sparkle * .5);
+        gl_FragColor = vec4(col, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), mat);
+  m.rotation.x = -Math.PI / 2;
+  return m;
+}
