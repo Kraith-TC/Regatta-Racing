@@ -40,3 +40,12 @@ test('cleanBoat whitelists every field', () => {
   assert.equal(b.extra, undefined); assert.ok(BOAT_TYPES.includes(b.type));
   assert.equal(boatKey(cleanBoat(null)), boatKey(cleanBoat({})));
 });
+
+test('fill-in hint: with or without the first letter both count', () => {
+  const q = {q: 'b..... (the room where you sleep)', opts: ['bedroom'], answers: ['bedroom'], typed: true};
+  for (const a of ['bedroom', 'edroom', ' Bedroom ', 'EDROOM', 'edroom.']) assert.ok(typedOk(q, a), a);
+  for (const a of ['droom', 'bedrom', 'room', 'xedroom']) assert.ok(!typedOk(q, a), a);
+  for (const hint of ['b_ _ _ _ _ _', 'b……', 'b - - - - -', 'B*****']) assert.ok(typedOk({...q, q: hint + ' sleep'}, 'edroom'), hint);
+  assert.ok(typedOk({q: 'be.....', opts: ['bedroom'], answers: ['bedroom'], typed: true}, 'droom'), 'a longer hint also counts');
+  assert.ok(!typedOk({q: 'Which room has a bed?', opts: ['bedroom'], answers: ['bedroom'], typed: true}, 'edroom'), 'no hint in the question: the first letter is required');
+});
