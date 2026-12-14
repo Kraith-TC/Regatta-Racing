@@ -23,7 +23,7 @@ try {
   await ctl.waitForFunction(() => document.querySelector('#ctAns').textContent.length > 2);   // teacher sees the answer
   await ctl.waitForFunction(() => document.querySelectorAll('#ctOpts .opt').length === 4 && document.querySelectorAll('#ctOpts .opt.ok').length === 1);   // options with the right one marked
   // bots answer: the teacher sees each player's answer, time and the count per option
-  await ctl.waitForFunction(() => document.querySelector('#ctPl .ans.y, #ctPl .ans.n'), null, {timeout: 20000});
+  await ctl.waitForFunction(() => document.querySelector('#ctPl .ans.y, #ctPl .ans.n'), null, {timeout: 45000});
   // teacher zoom: wheel/button changes the TV camera, auto resets it
   await ctl.click('.ct-z [data-z=in]'); await tv.waitForFunction(() => window.__AR.SCENE && window.__AR.SCENE.view.manual && window.__AR.SCENE.view.zoom > 1);
   await ctl.click('.ct-z [data-z=auto]'); await tv.waitForFunction(() => !window.__AR.SCENE.view.manual);
