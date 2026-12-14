@@ -20,3 +20,10 @@ A "step" is the distance for one normal correct answer.
 - 🛡️ Shield: blocks the next rocket or banana; lasts 3 questions.
 - Late joiners start level with the last boat.
 - Teacher fixes: 👥 panel → ⏪ / ⏩ move a boat one step, ✕ removes a player. ↩️ Undo reverts the last answer reveal.
+
+## Boat garage (looks only)
+Players pick a boat on their phone after joining (lobby only; teacher can switch it off in Settings > Play).
+Config `{type, c1, c2, bow, top, back, flag, hat, trail}`: 5 hull types, main colour (unique per race, also the player's colour on the TV),
+accent colour and 6 swappable parts. Never affects speed. The phone sends the config; the TV runs it through `cleanBoat()` (whitelist) and
+`fitBoat()` (unique main colour). The last choice is remembered on the phone (`answerregatta_boat`). Options live in `src/js/core/garage.js`,
+models in `src/js/scene/boat.js`, phone screen in `src/js/phone/garage-ui.js`. Test: `npm run test:garage`.
