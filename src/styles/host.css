@@ -6,11 +6,11 @@ body:not([data-mode="host"]) #gl, body:not([data-mode="host"]) #tags, body:not([
 #host { position: fixed; inset: 0; display: grid; pointer-events: none; padding: calc(var(--u) * 14); gap: calc(var(--u) * 12);
   grid-template-columns: 1fr calc(var(--u) * 340 * var(--sb)); grid-template-rows: auto auto 1fr auto; }
 #host > * { pointer-events: auto; }
-#top { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(var(--u) * 12); }
+#top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 8) calc(var(--u) * 12); min-width: 0; }
 .brand { white-space: nowrap; flex: none; display: flex; align-items: center; gap: .3em; font-family: var(--disp); font-size: calc(var(--u) * 38 * var(--su)); letter-spacing: .03em; color: #fff;
   -webkit-text-stroke: calc(var(--u) * 3) #03263f; paint-order: stroke fill; text-shadow: 0 calc(var(--u) * 4) 0 #0006; }
 .brand .logo { filter: drop-shadow(0 3px 0 #0006); }
-.tools { display: flex; gap: calc(var(--u) * 6); flex-wrap: nowrap; flex: none; justify-content: flex-end; }
+.tools { display: flex; gap: calc(var(--u) * 6); flex-wrap: wrap; flex: 0 1 auto; min-width: 0; margin-left: auto; justify-content: flex-end; }
 #top .tools .btn.ic { min-width: calc(var(--u) * 58 * var(--su)); }
 #top .chip { flex: none; }
 body.tv .tch { display: none !important; }
