@@ -1,0 +1,90 @@
+/* ============================================================
+   BOAT (pictures): a boat is a picture standing on the water, facing the camera.
+   Magenta in the picture is replaced by the player's main colour, green by the accent colour.
+   Bow / engine parts are separate pictures stuck on fixed sockets. Falls back to the 3D model.
+   Same interface as makeBoat() in boat.js: {root, body, cfg, color, wave, setNight, tagY, sprite}.
+   ============================================================ */
+import * as THREE from 'three';
+import {tex, size, ART} from './art.js';
+import {makeBoat, flagMesh} from './boat.js';
+
+export const CAM_DIR = new THREE.Vector3(-.45, .5, 1).normalize();
+/** orientation that makes a plane face the (fixed-direction) camera, +x of the plane = screen right */
+export const FACE_Q = (() => {
+  const z = CAM_DIR.clone(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+})();
+
+/** per hull type: picture, width in world units, bow socket + stern socket (fractions of the picture, y from top) */
+const TYPE = {
+  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48]},
+  cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62]},
+  jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72]},
+  sail: {img: 'boat-sail', w: 4.2, bow: [.92, .8], stern: [.07, .9]},
+  duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82]},
+};
+const BOW = {shark: 'bow-shark', dragon: 'bow-dragon'}, BACK = {twin: 'back-twin'};
+export const SPRITE_PARTS = {bow: ['plain', 'shark', 'dragon'], back: ['motor', 'twin']};   // what exists as pictures
+
+const hex = h => { const c = new THREE.Color(h); const o = {r: 0, g: 0, b: 0}; c.getRGB(o, THREE.SRGBColorSpace); return new THREE.Vector3(o.r, o.g, o.b); };
+const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const FRAG = `
+  uniform sampler2D uMap; uniform vec3 uC1, uC2, uDim; varying vec2 vUv;
+  vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0., -1./3., 2./3., -1.); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+    float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6. * d + 1e-10)), d / (q.x + 1e-10), q.x); }
+  void main(){
+    vec4 c = texture2D(uMap, vUv); if (c.a < .04) discard;
+    vec3 hsv = rgb2hsv(c.rgb); float L = dot(c.rgb, vec3(.3, .59, .11));
+    float mag = smoothstep(.72, .77, hsv.x) * (1. - smoothstep(.90, .95, hsv.x)) * smoothstep(.28, .5, hsv.y) * smoothstep(.25, .45, hsv.z);
+    float grn = smoothstep(.22, .27, hsv.x) * (1. - smoothstep(.40, .45, hsv.x)) * smoothstep(.5, .7, hsv.y) * smoothstep(.45, .65, hsv.z);
+    float sh = clamp(L / .5, 0., 1.5);
+    vec3 a = uC1 * min(sh, 1.) + max(sh - 1., 0.) * .7, b = uC2 * min(sh * 1.15, 1.) + max(sh * 1.15 - 1., 0.) * .7;
+    vec3 col = mix(c.rgb, a, mag); col = mix(col, b, grn);
+    gl_FragColor = vec4(col * uDim, c.a);
+  }`;
+function tinted(name, cfg, dim) {
+  return new THREE.ShaderMaterial({transparent: true, depthWrite: true, side: THREE.DoubleSide,
+    uniforms: {uMap: {value: tex(name, {raw: true})}, uC1: {value: hex(cfg.c1)}, uC2: {value: hex(cfg.c2)}, uDim: {value: dim}}, vertexShader: VERT, fragmentShader: FRAG});
+}
+const quad = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);   // bottom-centre anchored
+
+export function makeSpriteBoat(cfg) {
+  const T = TYPE[cfg.type] || TYPE.speed, [pw, ph] = size(T.img), W = T.w, H = W * ph / pw;
+  const root = new THREE.Group(), body = new THREE.Group(), face = new THREE.Group(); root.add(body); body.add(face);
+  face.quaternion.copy(FACE_Q); face.position.y = -.25;
+  const dim = new THREE.Vector3(1, 1, 1);
+  const mats = [];
+  const mk = (name, w, h, x, y, z, flip = false) => {
+    const m = tinted(name, cfg, dim); mats.push(m);
+    const o = new THREE.Mesh(quad, m); o.scale.set(flip ? -w : w, h, 1); o.position.set(x, y, z); face.add(o); return o;
+  };
+  const hull = mk(T.img, W, H, 0, 0, 0);
+  const at = ([u, v]) => [(u - .5) * W, (1 - v) * H];   // socket -> plane coordinates
+  const parts = [];
+  if (BOW[cfg.bow]) { const [bx, by] = at(T.bow), s = Math.min(W * .3, 1.7), [w, h] = size(BOW[cfg.bow]); parts.push(mk(BOW[cfg.bow], s, s * h / w, bx - s * .35, by - s * .5 * h / w, .02)); }
+  if (BACK[cfg.back]) { const [sx, sy] = at(T.stern), s = Math.min(W * .3, 1.5), [w, h] = size(BACK[cfg.back]); parts.push(mk(BACK[cfg.back], s, s * h / w, sx - s * .1, sy - s * h / w * .7, .02)); }
+  // flag on a short pole at the stern
+  const flag = flagMesh(cfg.flag, cfg.c2); const fx = at(T.stern)[0] + .1, fy = H * .62;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.3, 6), new THREE.MeshBasicMaterial({color: '#cfd6df'})); pole.position.set(fx, fy + .65, .03);
+  flag.position.set(fx, fy + 1.05, .03); flag.scale.setScalar(1.1); face.add(pole, flag);
+  const fp = flag.geometry.attributes.position, base = fp.array.slice();
+  let boostOn = false;
+  const boostTex = T.img === 'boat-speed' ? tex('boat-boost', {raw: true}) : null, normalTex = hull.material.uniforms.uMap.value;
+  return {
+    root, body, cfg, color: cfg.c1, sprite: true, tagY: Math.max(3.1, H * .9 + .3),
+    wave(t, speed) {
+      for (let i = 0; i < fp.count; i++) { const x = base[i * 3]; fp.array[i * 3 + 2] = Math.sin(t * (6 + speed * 2) + x * 7) * .08 * x * (1 + speed * .3); }
+      fp.needsUpdate = true;
+      hull.visible = normalTex.userData.ready;
+      for (const p of parts) p.visible = p.material.uniforms.uMap.value.userData.ready;
+      // speedboat: the picture with the big splash while it is going fast
+      if (boostTex && boostTex.userData.ready) {
+        if (!boostOn && speed > 5.5) { boostOn = true; hull.material.uniforms.uMap.value = boostTex; hull.scale.set(W * 760 / 720, H * 460 / 410, 1); hull.position.x = -W * .02; }
+        else if (boostOn && speed < 3) { boostOn = false; hull.material.uniforms.uMap.value = normalTex; hull.scale.set(W, H, 1); hull.position.x = 0; }
+      }
+    },
+    setNight(on) { dim.set(on ? .45 : 1, on ? .5 : 1, on ? .8 : 1); },
+  };
+}
+/** the one factory the game uses */
+export function makeAnyBoat(cfg) { return ART.img ? makeSpriteBoat(cfg) : makeBoat(cfg); }

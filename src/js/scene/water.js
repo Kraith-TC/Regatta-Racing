@@ -5,6 +5,7 @@
    (Cheaper and brighter than a mirror reflection on classroom laptops.)
    ============================================================ */
 import * as THREE from 'three';
+import {tex} from './art.js';
 
 export function makeSea(normals) {
   const mat = new THREE.ShaderMaterial({
@@ -13,7 +14,7 @@ export function makeSea(normals) {
       uT: {value: 0}, uN: {value: normals},
       uDeep: {value: new THREE.Color('#0a6f9a')}, uShallow: {value: new THREE.Color('#25d0d0')},
       uSky: {value: new THREE.Color('#8fd3ff')}, uSun: {value: new THREE.Color('#ffffff')}, uSunDir: {value: new THREE.Vector3(0, 1, 0)},
-      uScale: {value: .045}, uGlint: {value: 1},
+      uScale: {value: .045}, uGlint: {value: 1}, uTex: {value: tex('water', {repeat: true})}, uTexAmt: {value: 0}, uTexMul: {value: new THREE.Vector3(1, 1, 1)},
     }]),
     vertexShader: `
       varying vec3 vW; varying vec3 vV;
@@ -23,7 +24,7 @@ export function makeSea(normals) {
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform float uT, uScale, uGlint; uniform sampler2D uN; uniform vec3 uDeep, uShallow, uSky, uSun, uSunDir;
+      uniform float uT, uScale, uGlint, uTexAmt; uniform sampler2D uN, uTex; uniform vec3 uTexMul; uniform vec3 uDeep, uShallow, uSky, uSun, uSunDir;
       varying vec3 vW; varying vec3 vV;
       #include <fog_pars_fragment>
       vec3 nrm(vec2 p){ return texture2D(uN, p).xyz * 2. - 1.; }
@@ -35,6 +36,8 @@ export function makeSea(normals) {
         float fres = pow(1. - max(dot(n, V), 0.), 3.);
         float dist = length(vV);
         vec3 water = mix(uShallow, uDeep, clamp(.35 + .45 * (1. - V.y) + n.x * .15, 0., 1.));
+        vec2 tp = vW.xz * .05; vec3 img = (texture2D(uTex, tp + vec2(uT * .006, uT * .004)).rgb + texture2D(uTex, tp * .43 + vec2(-uT * .004, uT * .005) + .37).rgb) * .5;
+        water = mix(water, img * uTexMul, uTexAmt * clamp(1. - dist / 900., .25, 1.));
         vec3 col = mix(water, uSky, clamp(fres * .85, 0., .7));
         vec3 R = reflect(-V, n);
         float s = max(dot(R, normalize(uSunDir)), 0.);

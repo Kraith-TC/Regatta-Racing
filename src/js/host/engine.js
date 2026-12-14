@@ -13,6 +13,7 @@ import {shuffle, mkCode, rnd, clamp} from '../core/util.js';
 import {AU} from '../core/audio.js';
 import {t} from '../core/i18n.js';
 import {SCENE} from '../scene/scene.js';
+import {ART} from '../scene/art.js';
 import {UI} from './ui.js';
 import {sendTo, broadcast, NETH} from './net.js';
 
@@ -65,6 +66,7 @@ export function nudge(pid, d) {   // teacher fix: move a boat forward / back by 
   p.prog = Math.max(0, p.prog + d); SCENE.moveTo(pid, p.prog, d > 0 ? 'boost' : 'hit', 900); afterMove();
 }
 export function syncScene() {
+  ART.img = P().boatImg !== false;
   SCENE.syncBoats(laneOrder().map(([pid, p]) => ({pid, color: UI.color(p), boat: p.boat, name: p.name, prog: p.prog, online: p.online || p.bot})));
   refreshTags();
 }
@@ -117,7 +119,7 @@ export function qPayload(pid) {
     opts: q.typed ? [] : perm.map(i => [i, q.opts[i]]), remain: remaining(), paused: s.paused, ...meFor(pid)};
 }
 export function remaining() { const s = S(); return s.paused ? s.pausedLeft : Math.max(0, s.qDur - (now() - s.qStart)); }
-export function meFor(pid) { const p = S().players[pid]; return p ? {rank: rankOf(pid), of: Object.keys(S().players).length, color: UI.color(p), boat: p.boat, taken: takenColors(pid), garage: P().garage !== false, lane: p.lane, item: p.item, name: p.name} : {}; }
+export function meFor(pid) { const p = S().players[pid]; return p ? {rank: rankOf(pid), of: Object.keys(S().players).length, color: UI.color(p), boat: p.boat, taken: takenColors(pid), garage: P().garage !== false, art: P().boatImg !== false, lane: p.lane, item: p.item, name: p.name} : {}; }
 
 export function onAnswer(pid, qi, c, text) {
   const s = S(), p = s.players[pid];

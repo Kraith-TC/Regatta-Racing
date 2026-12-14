@@ -13,7 +13,7 @@ const r = p => readFileSync(join(root, p), 'utf8');
 
 const js = await build({
   entryPoints: [join(root, 'src/js/main.js')], bundle: true, write: false, format: 'iife', target: 'es2020',
-  minify: !dev, legalComments: 'none', loader: {'.csv': 'text'}, define: {'process.env.NODE_ENV': '"production"'},
+  minify: !dev, legalComments: 'none', loader: {'.csv': 'text', '.webp': 'dataurl'}, define: {'process.env.NODE_ENV': '"production"'},
 });
 const bundle = js.outputFiles[0].text;
 const cssSrc = ['base.css', 'host.css', 'phone.css', 'ctl.css'].map(f => r('src/styles/' + f)).join('\n');

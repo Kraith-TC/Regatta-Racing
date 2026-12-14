@@ -165,7 +165,7 @@ const BACK = {
   },
 };
 const flagTex = {};
-function flagMesh(kind, c2) {
+export function flagMesh(kind, c2) {
   const key = kind + c2;
   if (!flagTex[key]) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 80; const g = c.getContext('2d');
@@ -209,7 +209,7 @@ export function makeBoat(cfg) {
   const hat = (HAT[cfg.hat] || HAT.helmet)(p2); hat.position.y += .5; drv.add(hat);
   const fp = flag.geometry.attributes.position, base = fp.array.slice();
   return {
-    root, body, cfg, color: cfg.c1,
+    root, body, cfg, color: cfg.c1, tagY: 3.1,
     wave(t, speed) {
       for (let i = 0; i < fp.count; i++) { const x = base[i * 3]; fp.array[i * 3 + 2] = Math.sin(t * (6 + speed * 2) + x * 7) * .08 * x * (1 + speed * .3); }
       fp.needsUpdate = true;

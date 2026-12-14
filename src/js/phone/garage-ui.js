@@ -7,7 +7,8 @@ import {$, el} from '../core/util.js';
 import {t} from '../core/i18n.js';
 import {BOAT_COLORS} from '../core/config.js';
 import {BOAT_TYPES, ACCENTS, PARTS, PART_ICON, cleanBoat, randomBoat} from '../core/garage.js';
-import {makeBoat} from '../scene/boat.js';
+import {makeAnyBoat as makeBoat, SPRITE_PARTS} from '../scene/boat-sprite.js';
+import {ART} from '../scene/art.js';
 
 const TABS = [['type', 'gType'], ['c1', 'gColor'], ['c2', 'gAccent'], ['bow', 'gBow'], ['top', 'gTop'], ['back', 'gBack'], ['flag', 'gFlag'], ['hat', 'gHat'], ['trail', 'gTrail']];
 const G = {r: null, scene: null, cam: null, boat: null, cfg: null, tab: 'type', taken: [], onChange: null, raf: 0, on: false};
@@ -35,17 +36,19 @@ function rebuild() {
 }
 function loop(ms) {
   if (!G.on) return; G.raf = requestAnimationFrame(loop);
-  if (G.r && G.boat) { const tt = ms / 1000; G.boat.root.rotation.y = tt * .6; G.boat.wave(tt, 1.2); G.r.render(G.scene, G.cam); }
+  if (G.r && G.boat) { const tt = ms / 1000; if (!G.boat.sprite) G.boat.root.rotation.y = tt * .6; G.boat.wave(tt, 1.2); G.r.render(G.scene, G.cam); }
 }
 function options(tab) {
   if (tab === 'type') return BOAT_TYPES;
   if (tab === 'c1') return BOAT_COLORS;
   if (tab === 'c2') return ACCENTS;
+  if (ART.img && SPRITE_PARTS[tab]) return SPRITE_PARTS[tab];
   return PARTS[tab];
 }
 function draw() {
-  const tabs = $('#gvTabs'); tabs.innerHTML = '';
-  for (const [k, lab] of TABS) tabs.append(el('button', {class: 'gv-tab' + (G.tab === k ? ' on' : ''), text: t(lab), onclick: () => { G.tab = k; draw(); }}));
+  const tabs = $('#gvTabs'); tabs.innerHTML = ''; const tabs_ = () => TABS.filter(([k]) => !(ART.img && (k === 'top' || k === 'hat')));
+  if (!tabs_().some(([k]) => k === G.tab)) G.tab = 'type';
+  for (const [k, lab] of tabs_()) tabs.append(el('button', {class: 'gv-tab' + (G.tab === k ? ' on' : ''), text: t(lab), onclick: () => { G.tab = k; draw(); }}));
   const box = $('#gvOpts'); box.innerHTML = '';
   for (const v of options(G.tab)) {
     const on = G.cfg[G.tab] === v;

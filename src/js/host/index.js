@@ -22,7 +22,7 @@ export function applyPrefs(what = 'all') {
   if (SCENE.ok && (what === 'all' || what === 'theme') && SCENE.themeName !== P.theme) SCENE.setTheme(P.theme);
   if (SCENE.ok && (what === 'all' || what === 'quality')) SCENE.setAutoQuality(P.quality);
   if (what === 'size-live' || what === 'size') { UI._qKey = null; }
-  UI._qKey = null; UI.renderAll();
+  UI._qKey = null; if (SCENE.ok) E.syncScene(); UI.renderAll();
 }
 const BTN = {
   bMain: () => { if (G.S.phase === 'end') { if ($('#winner').classList.contains('hide')) UI.showWinner(); else UI.hideWinner(); } else E.mainAction(); },

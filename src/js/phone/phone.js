@@ -7,6 +7,7 @@ import {t, setLang} from '../core/i18n.js';
 import {LS} from '../core/storage.js';
 import {ITEMS, GAME} from '../core/config.js';
 import {GV} from './garage-ui.js';
+import {ART} from '../scene/art.js';
 import {URLP, phonePeer, phoneConnect} from '../net/transport.js';
 
 const ROOM = (URLP.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -32,7 +33,7 @@ function top() {
   $('#phName').textContent = PH.name || 'Answer Regatta';
   $('#phRank').textContent = PH.rank ? `#${PH.rank}/${PH.of}` : '';
 }
-function me(m) { if (m.boat) { PH.boat = m.boat; LS.set(BKEY, m.boat); } if (m.taken) PH.taken = m.taken; if ('garage' in m) PH.garage = m.garage; if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('item' in m) setItem(m.item); top(); }
+function me(m) { if (m.boat) { PH.boat = m.boat; LS.set(BKEY, m.boat); } if (m.taken) PH.taken = m.taken; if ('garage' in m) PH.garage = m.garage; if ('art' in m) ART.img = m.art; if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('item' in m) setItem(m.item); top(); }
 function setItem(it) {
   const had = PH.item; PH.item = it || null;
   const b = $('#phItem'); b.classList.toggle('none', !PH.item);

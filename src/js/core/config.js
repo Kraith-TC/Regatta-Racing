@@ -25,7 +25,7 @@ export const SND_CATS = ['click', 'join', 'start', 'suspense', 'boost', 'slow', 
 export const DEF = {
   lang: 'en', theme: 'day', quality: 'auto',
   // play
-  qTime: 20, garage: true, autoNext: false, nextDelay: 6, anim: 3, maxQ: 0, shuffleQ: true,
+  qTime: 20, garage: true, boatImg: true, autoNext: false, nextDelay: 6, anim: 3, maxQ: 0, shuffleQ: true,
   finishPct: 75,          // finish line = this % of the distance a perfect, always-fastest boat would cover
   fastBonus: 50,          // extra % for the fastest correct answer (slowest correct gets +0)
   noAnsStep: 30,          // % of a normal step when a player does not answer

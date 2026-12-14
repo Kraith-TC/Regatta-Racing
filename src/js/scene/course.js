@@ -4,6 +4,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import {bannerTexture} from './textures.js';
+import {ART, tex, size} from './art.js';
 
 export const LANE_W = 4;
 
@@ -16,9 +17,12 @@ function gate(word, span, color) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(.45, .6, H, 12), pm); p.position.set(0, H / 2 - .5, s * span / 2); g.add(p);
     const f = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, .8, 14), cm); f.position.set(0, .1, s * span / 2); g.add(f);   // float
   }
-  const tex = bannerTexture(word, color); tex.repeat.set(Math.max(1, span / 18), 1); tex.wrapS = THREE.RepeatWrapping;
+  let tx = bannerTexture(word, color), glow = null;
+  if (ART.img && word === 'FINISH') { tx = tex('banner-finish', {repeat: true}); glow = tx; tx.repeat.set(Math.max(1, span / 15), 1); }
+  else { tx.repeat.set(Math.max(1, span / 18), 1); tx.wrapS = THREE.RepeatWrapping; }
+  const bm = () => new THREE.MeshStandardMaterial({map: tx, roughness: .6, emissive: glow ? '#ffffff' : '#000', emissiveMap: glow, emissiveIntensity: glow ? .55 : 0});
   // banner lies across the lanes (along Z); the texture shows on its two big faces
-  const ban2 = new THREE.Mesh(new THREE.BoxGeometry(span, 1.9, .3), [pm, pm, pm, pm, new THREE.MeshStandardMaterial({map: tex, roughness: .6}), new THREE.MeshStandardMaterial({map: tex, roughness: .6})]);
+  const ban2 = new THREE.Mesh(new THREE.BoxGeometry(span, 1.9, .3), [pm, pm, pm, pm, bm(), bm()]);
   ban2.rotation.y = Math.PI / 2; ban2.position.y = H - 1.2; g.add(ban2);
   return g;
 }
@@ -52,7 +56,7 @@ export class Course {
   /** lanes = number of boats shown, finishX = world x of the finish line */
   build(lanes, finishX) {
     lanes = Math.max(2, lanes);
-    const key = lanes + ':' + finishX.toFixed(1); if (key === this.key) return; this.key = key;
+    const key = lanes + ':' + finishX.toFixed(1) + ART.img; if (key === this.key) return; this.key = key;
     this.group.clear();
     const span = (lanes - 1) * LANE_W + 7; this.span = span; this.finishX = finishX;
     const st = gate('START', span, '#3dff8b'); st.position.x = -4; this.group.add(st);
@@ -77,15 +81,19 @@ export class Course {
     this.buoys = m; this.group.add(m);
     this.buildScenery(span, finishX);
   }
+  tone(c) { this.toneC = c; for (const sp of this.pics || []) sp.material.color.set(c); }
   buildScenery(span, finishX) {
     const rng = seeded(7 + Math.round(finishX));
     const s = new THREE.Group();
+    const pic = ART.img; this.pics = [];
+    const isl = (rng, r) => { if (!pic) return island(rng, r); const [w, h] = size('island-1'), sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex('island-1'), transparent: true})); sp.center.set(.5, .1); sp.scale.set((rng() < .5 ? -1 : 1) * r * 3.2, r * 3.2 * h / w, 1); this.pics.push(sp); return sp; };
     for (let x = -120; x < finishX + 220; x += 26 + rng() * 30) {   // islands on the far side
-      const r = 5 + rng() * 9, is = island(rng, r); is.position.set(x, 0, -span / 2 - 22 - rng() * 45); s.add(is);
+      const r = 5 + rng() * 9, is = isl(rng, r); is.position.set(x, 0, -span / 2 - 22 - rng() * 45); s.add(is);
     }
     for (let x = -100; x < finishX + 200; x += 60 + rng() * 60) {   // a few on the near side, far below the camera
-      const r = 4 + rng() * 6, is = island(rng, r); is.position.set(x, 0, span / 2 + 70 + rng() * 40); s.add(is);
+      const r = 4 + rng() * 6, is = isl(rng, r); is.position.set(x, 0, span / 2 + 70 + rng() * 40); s.add(is);
     }
+    if (pic) { this.group.add(s); this.scenery = s; if (this.toneC) this.tone(this.toneC); return; }   // the sky picture already has far mountains
     const mm = new THREE.MeshStandardMaterial({color: '#5b7c8f', roughness: 1, flatShading: true});
     for (let x = -400; x < finishX + 500; x += 70 + rng() * 60) {   // far mountains (fog makes them blue)
       const h = 30 + rng() * 60, mt = new THREE.Mesh(new THREE.ConeGeometry(h * 1.4, h, 7), mm);

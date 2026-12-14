@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Prepare Ken's generated images for the game: remove the small AI sparkle mark in the corner,
+trim transparent margins, shrink and save as webp into assets/images/ (+ manifest.json with sizes).
+Usage: python3 scripts/prep-images.py <folder with the Gemini_Generated_Image_*.png files>"""
+import sys, glob, json, os
+from PIL import Image, ImageFilter
+import numpy as np
+
+SRC = sys.argv[1] if len(sys.argv) > 1 else '.'
+OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'images')
+# id fragment of the Gemini file name -> (name, max size px, webp quality)
+MAP = {
+  'rha2fr': ('boat-speed', 720, 88), 'sema5m': ('boat-boost', 760, 88), 'ee7bb5': ('boat-cat', 720, 88),
+  'ui136j': ('boat-jetski', 640, 88), 'nnoyun': ('boat-sail', 640, 88), 'hv703p': ('boat-duck', 640, 88),
+  'k5pyf5': ('bow-shark', 420, 88), 'q4l9yc': ('bow-dragon', 420, 88), 'pjmok1': ('back-twin', 420, 88),
+  'gccz5c': ('icon-shield', 256, 88), 'r0otjn': ('icon-rocket', 256, 88), 'ki9qwh': ('splash', 512, 85),
+  'hvtvks': ('island-1', 640, 85), 'xgbi6p': ('banner-finish', 2048, 85), 'r8g95i': ('sky', 2048, 78), 'vwp48v': ('water', 512, 80),
+}
+def clean_corner(im):
+    w, h = im.size; box = (int(w * .80), int(h * .84), int(w * .97), int(h * .97))
+    a = np.array(im)
+    if im.mode == 'RGBA' and a[..., 3].min() < 250:
+        a[box[1]:box[3], box[0]:box[2], 3] = 0
+        return Image.fromarray(a)
+    # opaque picture (water, sky): paint the spot with a patch taken from further left, feathered
+    pw, ph = box[2] - box[0], box[3] - box[1]
+    src = a[box[1]:box[3], box[0] - pw - 40:box[2] - pw - 40, :3].astype(float)
+    m = np.zeros((ph, pw)); m[8:-8, 8:-8] = 1
+    m = np.array(Image.fromarray((m * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(10))) / 255.
+    dst = a[box[1]:box[3], box[0]:box[2], :3].astype(float)
+    a[box[1]:box[3], box[0]:box[2], :3] = (src * m[..., None] + dst * (1 - m[..., None])).astype('uint8')
+    return Image.fromarray(a)
+man = {}
+for f in sorted(glob.glob(os.path.join(SRC, '*Gemini_Generated_Image_*.png'))):
+    key = next((k for k in MAP if k in os.path.basename(f)), None)
+    if not key: print('skip', f); continue
+    name, mx, q = MAP[key]; im = Image.open(f).convert('RGBA')
+    if name not in ('banner-finish', 'sky', 'water'): im = clean_corner(im)
+    elif name == 'water': im = clean_corner(im)
+    if name not in ('sky', 'water'):
+        bb = im.getchannel('A').point(lambda v: 255 if v > 10 else 0).getbbox()
+        if bb: im = im.crop(bb)
+    else: im = im.convert('RGB')
+    im.thumbnail((mx, mx), Image.LANCZOS)
+    p = os.path.join(OUT, name + '.webp'); im.save(p, 'WEBP', quality=q, method=6)
+    man[name] = [im.size[0], im.size[1]]; print(f'{name:14s} {im.size}  {os.path.getsize(p) // 1024} KB')
+json.dump(man, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)

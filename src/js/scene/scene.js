@@ -9,7 +9,9 @@ import * as THREE from 'three';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {waterNormals, softDot} from './textures.js';
 import {makeSea} from './water.js';
-import {makeBoat, BOAT_LEN} from './boat.js';
+import {BOAT_LEN} from './boat.js';
+import {makeAnyBoat as makeBoat} from './boat-sprite.js';
+import {ART, tex} from './art.js';
 import {boatKey} from '../core/garage.js';
 import {Particles, Foam} from './fx.js';
 import {Course, LANE_W} from './course.js';
@@ -17,6 +19,7 @@ import {makeItemBox, makeRocket, makeBanana, makeShield, itemIcon} from './items
 
 export const UNIT = 6;
 const CAM_DIR = new THREE.Vector3(-.45, .5, 1).normalize(), ELEV = Math.asin(CAM_DIR.y);   // world units per "step" of progress
+const themeIsDay = n => n === 'day';
 const THEMES = {
   day: {elev: 38, azi: 205, turb: 1.6, ray: 2.4, mie: .003, mieG: .8, exp: .55, sea: ['#0a6a96', '#1ec8cf', '#9fdcff'], fog: '#bfe3f2', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2},
   sunset: {elev: 3.2, azi: 248, turb: 9, ray: 3, mie: .006, mieG: .92, exp: .45, sea: ['#173a63', '#2b8a9a', '#ffb98a'], fog: '#d9a07a', sun: '#ffbe85', hemi: ['#ffcfa8', '#2a2440', .9], dir: 2.4},
@@ -63,6 +66,12 @@ export const SCENE = {
     if (this.dome) { s.remove(this.dome); this.dome = null; }
     const phi = THREE.MathUtils.degToRad(90 - T.elev), th = THREE.MathUtils.degToRad(T.azi);
     this.sunDir.setFromSphericalCoords(1, phi, th);
+    if (this.skyImg) { s.remove(this.skyImg); this.skyImg = null; }
+    if (themeIsDay(name)) {   // Ken's picture of sky and far islands (sea below the horizon hides under the water)
+      const R = 2500, arc = 2.3, H = R * arc / 4, c = Math.atan2(.45, -1);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24, 1, true, c - arc / 2, arc), new THREE.MeshBasicMaterial({map: tex('sky'), side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false}));
+      m.geometry.translate(0, H * .67, 0); m.renderOrder = -1; this.skyImg = m; s.add(m);
+    }
     if (!T.night) {
       const sky = new Sky(); sky.scale.setScalar(5000); const u = sky.material.uniforms;
       u.turbidity.value = T.turb; u.rayleigh.value = T.ray; u.mieCoefficient.value = T.mie; u.mieDirectionalG.value = T.mieG; u.sunPosition.value.copy(this.sunDir);
@@ -79,6 +88,7 @@ export const SCENE = {
     if (this.envRT) this.envRT.dispose();
     this.envRT = this.pmrem.fromScene(env, 0, .1, 6000); s.environment = this.envRT.texture;
     if (this.water) this.applyWaterTheme();
+    this.course.tone(T.night ? '#56638f' : T.sea[0] === '#173a63' ? '#ffd2b0' : '#ffffff');
     for (const B of this.boats.values()) B.boat.setNight(!!T.night);
   },
   nightDome() {
@@ -104,6 +114,7 @@ export const SCENE = {
     const T = this.T, u = this.water.material.uniforms;
     u.uDeep.value.set(T.sea[0]); u.uShallow.value.set(T.sea[1]); u.uSky.value.set(T.sea[2]);
     u.uSun.value.set(T.night ? '#cfe0ff' : T.sun); u.uSunDir.value.copy(this.sunDir); u.uGlint.value = T.night ? .6 : 1;
+    this.texAmt = T.night ? .3 : T.sea[0] === '#173a63' ? .45 : .55; u.uTexMul.value.set(...(T.night ? [.22, .3, .45] : T.sea[0] === '#173a63' ? [.9, .75, .7] : [1, 1, 1]));
   },
   resize() {
     if (!this.r) return;
@@ -128,10 +139,10 @@ export const SCENE = {
         const boat = makeBoat(p.boat); boat.setNight(!!this.T.night); this.scene.add(boat.root);
         const tag = document.createElement('div'); tag.className = 'tag'; tag.innerHTML = '<span class="tp"></span><span class="tn"></span><span class="ti"></span>';
         this.tagsEl.append(tag);
-        B = {boat, key: boatKey(p.boat), tag, x: p.prog * UNIT, z: this.laneZ(i, n), from: 0, to: 0, t0: 0, dur: 0, ph: Math.random() * 6, speed: 0, wake: 0, ripple: 0, spin: null, kind: '', name: ''};
+        B = {boat, key: boatKey(p.boat) + ART.img, tag, x: p.prog * UNIT, z: this.laneZ(i, n), from: 0, to: 0, t0: 0, dur: 0, ph: Math.random() * 6, speed: 0, wake: 0, ripple: 0, spin: null, kind: '', name: ''};
         B.from = B.to = B.x; this.boats.set(p.pid, B);
       }
-      const bk = boatKey(p.boat);
+      const bk = boatKey(p.boat) + ART.img;
       if (B.key !== bk) {   // the player changed boat in the garage: rebuild the model
         const nb = makeBoat(p.boat); nb.setNight(!!this.T.night); nb.root.position.copy(B.boat.root.position);
         this.scene.remove(B.boat.root); this.scene.add(nb.root); B.boat = nb; B.key = bk;
@@ -179,20 +190,26 @@ export const SCENE = {
     B.spin = {t0: performance.now(), dur: 1100 * spins / 2, turns: spins};
     if (big) { this.fx.fire(B.x, 1.2, B.z, 40); this.fx.smoke(B.x, 1, B.z, 24, '#3a3a40'); }
     this.fx.spray(B.x, .3, B.z, 50, 0, 1.4); this.foam.ring(B.x, B.z, 14, 4, .7);
+    if (ART.img) this.splashPic(B.x, B.z, big ? 7 : 5);
+  },
+  /** Ken's splash picture pops up and fades */
+  splashPic(x, z, w) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex('splash'), transparent: true, depthWrite: false, fog: false})); sp.center.set(.5, .08); sp.position.set(x, .1, z); this.scene.add(sp);
+    this.anim(900, k => { const e = easeOut(Math.min(1, k * 1.6)); sp.scale.set(w * (.3 + .7 * e), w * .66 * (.3 + .7 * e), 1); sp.material.opacity = k < .5 ? 1 : 1 - (k - .5) * 2; }, () => { this.scene.remove(sp); sp.material.dispose(); });
   },
   /** rocket from one boat to another; resolves on impact */
   rocket(fromPid, toPid, blocked) {
     const A = this.boats.get(fromPid), B = this.boats.get(toPid); if (!A || !B) return Promise.resolve();
-    const m = makeRocket(); this.scene.add(m); const p0 = new THREE.Vector3(A.x + 1, 1.6, A.z);
+    const pic = ART.img, m = pic ? new THREE.Sprite(new THREE.SpriteMaterial({map: tex('icon-rocket'), transparent: true, fog: false})) : makeRocket(); if (pic) m.scale.set(2.4, 2.4, 1); this.scene.add(m); const p0 = new THREE.Vector3(A.x + 1, 1.6, A.z);
     const dir = new THREE.Vector3(), prev = p0.clone(), X = new THREE.Vector3(1, 0, 0);
     return new Promise(res => this.anim(1150, k => {
       const p2 = new THREE.Vector3(B.x, 1.4, B.z), c = p0.clone().lerp(p2, .5); c.y += 7 + Math.abs(p2.x - p0.x) * .08;
       const e = k, a = p0.clone().multiplyScalar((1 - e) ** 2).add(c.clone().multiplyScalar(2 * (1 - e) * e)).add(p2.clone().multiplyScalar(e * e));
-      m.position.copy(a); dir.subVectors(a, prev); if (dir.lengthSq() > 1e-6) m.quaternion.setFromUnitVectors(X, dir.normalize()); prev.copy(a);
+      m.position.copy(a); dir.subVectors(a, prev); if (dir.lengthSq() > 1e-6) { if (pic) m.material.rotation = Math.atan2(dir.y * 1.2, dir.x) - Math.PI / 4; else m.quaternion.setFromUnitVectors(X, dir.normalize()); } prev.copy(a);
       this.fx.add({x: a.x, y: a.y, z: a.z, vx: rnd(-.5, .5), vy: rnd(0, 1), vz: rnd(-.5, .5), life: .9, size: .8, grow: 1.4, color: '#c9c9c9', g: -.2, a: .6});
       this.fx.add({x: a.x, y: a.y, z: a.z, life: .25, size: .9, grow: -2, color: '#ffd04a', color2: '#ff4010', g: 0});
     }, () => {
-      this.scene.remove(m);
+      this.scene.remove(m); if (pic) m.material.dispose();
       if (blocked) { this.fx.sparks(B.x, 1.6, B.z, 60, '#3de7ff', 9); this.shieldFlash(toPid); }
       else this.hitBoat(toPid, 2, true);
       res();
@@ -287,6 +304,8 @@ export const SCENE = {
     }
     this.fx.update(dt); this.foam.update(dt);
     this.water.material.uniforms.uT.value += dt;
+    this.water.material.uniforms.uTexAmt.value = ART.img && tex('water', {repeat: true}).userData.ready ? this.texAmt : 0;
+    if (this.skyImg) { this.skyImg.visible = ART.img && !!this.skyImg.material.map.userData.ready; this.skyImg.position.set(this.cam.position.x, 0, this.cam.position.z); }
     this.updateCamera(dt, minX, maxX);
     this.r.render(this.scene, this.cam);
     this.updateTags();
@@ -320,7 +339,7 @@ export const SCENE = {
   updateTags() {
     const v = new THREE.Vector3(), W = innerWidth, H = innerHeight;
     for (const B of this.boats.values()) {
-      v.set(B.x, 3.1, B.z).project(this.cam);
+      v.set(B.x, B.boat.tagY || 3.1, B.z).project(this.cam);
       const vis = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
       B.tag.style.display = vis ? '' : 'none';
       if (vis) B.tag.style.transform = `translate(${(v.x * .5 + .5) * W}px,${(-v.y * .5 + .5) * H}px) translate(-50%,-100%)`;
