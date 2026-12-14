@@ -38,7 +38,8 @@ try {
   await tv.evaluate(() => document.body.classList.remove('tv'));
   await tv.locator('#lbList .pcard').nth(1).locator('.pn').click(); await tv.locator('#lbList .pin').fill('Bob'); await tv.keyboard.press('Enter');
   await tv.waitForFunction(() => Object.values(window.__AR.G.S.players).some(p => p.name === 'Bob'));
-  await tv.locator('#lbList .pcard').nth(2).locator('.pk').click(); await tv.locator('#lbList .pcard').nth(2).locator('.pk').click();
+  const poke = n => tv.evaluate(n => document.querySelectorAll('#lbList .pcard')[n].querySelector('.pk').click(), n);   // the lobby box clips, so click through the page
+  await poke(2); await tv.waitForFunction(() => document.querySelectorAll('#lbList .pk.armed').length === 1); await poke(2);
   await tv.waitForFunction(() => Object.keys(window.__AR.G.S.players).length === 2);
   // players window
   await tv.evaluate(() => window.__AR.UI.openPlayers()); await tv.waitForSelector('#plBody .pcard'); await shot(tv, 'players-window.png');
