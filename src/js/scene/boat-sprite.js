@@ -72,15 +72,15 @@ export function makeSpriteBoat(cfg) {
   const boostTex = T.img === 'boat-speed' ? tex('boat-boost', {raw: true}) : null, normalTex = hull.material.uniforms.uMap.value;
   return {
     root, body, cfg, color: cfg.c1, sprite: true, tagY: Math.max(3.1, H * .9 + .3),
-    wave(t, speed) {
+    wave(t, speed, boostAt = 5.5) {
       for (let i = 0; i < fp.count; i++) { const x = base[i * 3]; fp.array[i * 3 + 2] = Math.sin(t * (6 + speed * 2) + x * 7) * .08 * x * (1 + speed * .3); }
       fp.needsUpdate = true;
       hull.visible = normalTex.userData.ready;
       for (const p of parts) p.visible = p.material.uniforms.uMap.value.userData.ready;
       // speedboat: the picture with the big splash while it is going fast
       if (boostTex && boostTex.userData.ready) {
-        if (!boostOn && speed > 5.5) { boostOn = true; hull.material.uniforms.uMap.value = boostTex; hull.scale.set(W * 760 / 720, H * 460 / 410, 1); hull.position.x = -W * .02; }
-        else if (boostOn && speed < 3) { boostOn = false; hull.material.uniforms.uMap.value = normalTex; hull.scale.set(W, H, 1); hull.position.x = 0; }
+        if (!boostOn && speed > boostAt) { boostOn = true; hull.material.uniforms.uMap.value = boostTex; hull.scale.set(W * 760 / 720, H * 460 / 410, 1); hull.position.x = -W * .02; }
+        else if (boostOn && speed < boostAt * .55) { boostOn = false; hull.material.uniforms.uMap.value = normalTex; hull.scale.set(W, H, 1); hull.position.x = 0; }
       }
     },
     setNight(on) { dim.set(on ? .45 : 1, on ? .5 : 1, on ? .8 : 1); },

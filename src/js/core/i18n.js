@@ -23,7 +23,7 @@ const D = {
     used: 'used', blocked: 'BLOCKED!', hit: 'HIT!', itemGot: 'got an item',
     // settings
     tPlay: 'Play', tQ: 'Questions', tItems: 'Items', tLook: 'Look', tSound: 'Sound', tNet: 'Network', tData: 'Data',
-    qTime: 'Time per question', boatImgOn: 'Boats as pictures (off = 3D models)', garageOn: 'Players design their boat (looks only)', autoNext: 'Next question automatically', nextDelay: 'Show the answer for', anim: 'Boat run time after each question (longer or shorter)',
+    qTime: 'Time per question', boatImgOn: 'Boats as pictures (off = 3D models)', garageOn: 'Players design their boat (looks only)', autoNext: 'Next question automatically', nextDelay: 'Show the answer for', stepDist: 'How far boats run per question (bigger = longer track)', anim: 'Boat run time after each question (longer or shorter)',
     maxQ: 'Questions per race (0 = all)', shuffleQ: 'Shuffle questions', finishPct: 'Finish line distance',
     finishH: 'Lower = shorter race. 75% means a boat that is always right finishes around question 18 of 20.',
     fastBonus: 'Bonus for the fastest correct answer', noAnsStep: 'Speed with no answer', wrongStep: 'Speed after a wrong answer',
@@ -73,7 +73,7 @@ const D = {
     shieldD: 'Chặn tên lửa hoặc chuối kế tiếp', rocketD: 'Bắn thuyền ngay phía trước bạn', bananaD: 'Ném vào thuyền ngay phía sau bạn',
     used: 'dùng', blocked: 'ĐÃ CHẶN!', hit: 'TRÚNG!', itemGot: 'nhận vật phẩm',
     tPlay: 'Chơi', tQ: 'Câu hỏi', tItems: 'Vật phẩm', tLook: 'Giao diện', tSound: 'Âm thanh', tNet: 'Mạng', tData: 'Dữ liệu',
-    qTime: 'Thời gian mỗi câu', boatImgOn: 'Thuyền bằng ảnh (tắt = mô hình 3D)', garageOn: 'Cho người chơi tự chọn thuyền (chỉ đẹp)', autoNext: 'Tự động chuyển câu', nextDelay: 'Hiện đáp án trong', anim: 'Thời gian thuyền chạy sau mỗi câu (chỉnh dài/ngắn)',
+    qTime: 'Thời gian mỗi câu', boatImgOn: 'Thuyền bằng ảnh (tắt = mô hình 3D)', garageOn: 'Cho người chơi tự chọn thuyền (chỉ đẹp)', autoNext: 'Tự động chuyển câu', nextDelay: 'Hiện đáp án trong', stepDist: 'Thuyền chạy xa bao nhiêu mỗi câu (lớn hơn = đường đua dài hơn)', anim: 'Thời gian thuyền chạy sau mỗi câu (chỉnh dài/ngắn)',
     maxQ: 'Số câu mỗi ván (0 = tất cả)', shuffleQ: 'Xáo trộn câu hỏi', finishPct: 'Độ dài đường đua',
     finishH: 'Càng thấp đua càng ngắn. 75% nghĩa là thuyền luôn đúng sẽ về đích khoảng câu 18/20.',
     fastBonus: 'Thưởng cho người đúng nhanh nhất', noAnsStep: 'Tốc độ khi không trả lời', wrongStep: 'Tốc độ khi trả lời sai',

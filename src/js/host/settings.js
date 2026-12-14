@@ -62,6 +62,7 @@ function tabPlay(p) {
     fld(t('boatImgOn'), '', tog('boatImg')),
     fld(t('nextDelay'), '', sl('nextDelay', 2, 30, 1, ' s')),
     fld(t('anim'), '', sl('moveSec', 1, 12, .5, ' s')),
+    fld(t('stepDist'), '', sl('stepDist', 4, 40, 1, '')),
     fld(t('maxQ'), '', sl('maxQ', 0, 60, 1, '')),
     fld(t('shuffleQ'), '', tog('shuffleQ')),
     fld(t('finishPct'), t('finishH'), sl('finishPct', 30, 100, 5, '%')),

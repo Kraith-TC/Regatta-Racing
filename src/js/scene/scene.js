@@ -17,7 +17,7 @@ import {Particles, Foam} from './fx.js';
 import {Course, LANE_W} from './course.js';
 import {makeItemBox, makeRocket, makeBanana, makeShield, itemIcon} from './items.js';
 
-export const UNIT = 6;
+export const UNIT = 6;   // default world units per step; the real value is SCENE.unit (teacher setting)
 const CAM_DIR = new THREE.Vector3(-.45, .5, 1).normalize(), ELEV = Math.asin(CAM_DIR.y);   // world units per "step" of progress
 const themeIsDay = n => n === 'day';
 const THEMES = {
@@ -32,7 +32,7 @@ const hue = h => { const f = n => { const k = (n + h * 12) % 12; return .35 + .6
 const easeOut = k => 1 - Math.pow(1 - k, 3);
 
 export const SCENE = {
-  ok: false, boats: new Map(), anims: [], t: 0,
+  ok: false, boats: new Map(), anims: [], t: 0, unit: UNIT,
   init(canvas, {getFree, tags, theme = 'day', quality = 'auto'}) {
     this.getFree = getFree; this.tagsEl = tags;
     try {
@@ -125,13 +125,20 @@ export const SCENE = {
     this.fx.mat.uniforms.uScale.value = h * this.r.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)));
   },
   /* ---------- course + boats ---------- */
-  setCourse(lanes, finishProg) { this.lanes = Math.max(2, lanes); this.finishX = finishProg * UNIT; this.course.build(this.lanes, this.finishX); },
+  /** world units one step of progress is worth (teacher setting: how far boats run per question) */
+  setUnit(u) {
+    u = Math.max(3, Math.min(60, +u || UNIT)); if (!this.course) { this.unit = u; return; } if (u === this.unit) return;
+    const k = u / this.unit; this.unit = u;
+    for (const B of this.boats.values()) { B.x *= k; B.from *= k; B.to *= k; }
+    this.setCourse(this.lanes, this.finishX * k / u);
+  },
+  setCourse(lanes, finishProg) { this.lanes = Math.max(2, lanes); this.finishX = finishProg * this.unit; this.course.build(this.lanes, this.finishX); },
   laneZ(i, n) { return (i - (n - 1) / 2) * LANE_W; },
   /** list: [{pid, color, name, prog, lane}] in lane order */
   syncBoats(list) {
     const seen = new Set();
     const n = Math.max(2, list.length);
-    if (n !== this.lanes) this.setCourse(n, this.finishX / UNIT);
+    if (n !== this.lanes) this.setCourse(n, this.finishX / this.unit);
     list.forEach((p, i) => {
       seen.add(p.pid);
       let B = this.boats.get(p.pid);
@@ -139,7 +146,7 @@ export const SCENE = {
         const boat = makeBoat(p.boat); boat.setNight(!!this.T.night); this.scene.add(boat.root);
         const tag = document.createElement('div'); tag.className = 'tag'; tag.innerHTML = '<span class="tp"></span><span class="tn"></span><span class="ti"></span>';
         this.tagsEl.append(tag);
-        B = {boat, key: boatKey(p.boat) + ART.img, tag, x: p.prog * UNIT, z: this.laneZ(i, n), from: 0, to: 0, t0: 0, dur: 0, ph: Math.random() * 6, speed: 0, wake: 0, ripple: 0, spin: null, kind: '', name: ''};
+        B = {boat, key: boatKey(p.boat) + ART.img, tag, x: p.prog * this.unit, z: this.laneZ(i, n), from: 0, to: 0, t0: 0, dur: 0, ph: Math.random() * 6, speed: 0, wake: 0, ripple: 0, spin: null, kind: '', name: ''};
         B.from = B.to = B.x; this.boats.set(p.pid, B);
       }
       const bk = boatKey(p.boat) + ART.img;
@@ -151,7 +158,7 @@ export const SCENE = {
       if (B.name !== p.name) { B.name = p.name; B.tag.querySelector('.tn').textContent = p.name; }
       B.tag.style.setProperty('--c', p.color);
       B.tag.classList.toggle('off', p.online === false);
-      if (!B.dur) { B.x = B.from = B.to = p.prog * UNIT; }
+      if (!B.dur) { B.x = B.from = B.to = p.prog * this.unit; }
     });
     for (const [pid, B] of this.boats) if (!seen.has(pid)) { this.scene.remove(B.boat.root); B.tag.remove(); if (B.shield) this.scene.remove(B.shield); this.boats.delete(pid); }
   },
@@ -163,10 +170,10 @@ export const SCENE = {
   /** animate a boat to a progress value. kind: boostFast | boost | cruise | slow | hit | rocketBoost | reset */
   moveTo(pid, prog, kind = 'boost', ms = 3000) {
     const B = this.boats.get(pid); if (!B) return;
-    B.from = B.x; B.to = prog * UNIT; B.t0 = performance.now(); B.dur = Math.max(1, ms); B.kind = kind;
+    B.from = B.x; B.to = prog * this.unit; B.t0 = performance.now(); B.dur = Math.max(1, ms); B.kind = kind;
     if (kind === 'reset') { B.x = B.from = B.to; B.dur = 0; }
   },
-  snap(pid, prog) { const B = this.boats.get(pid); if (B) { B.x = B.from = B.to = prog * UNIT; B.dur = 0; } },
+  snap(pid, prog) { const B = this.boats.get(pid); if (B) { B.x = B.from = B.to = prog * this.unit; B.dur = 0; } },
   pos(pid) { const B = this.boats.get(pid); return B ? new THREE.Vector3(B.x, 0, B.z) : new THREE.Vector3(); },
   /* ---------- items ---------- */
   itemBox(on) { this.box.visible = !!on; if (on) { this.box.scale.setScalar(.01); this.boxIn = performance.now(); } },
@@ -276,10 +283,10 @@ export const SCENE = {
         root.rotation.y = easeOut(k) * Math.PI * 2 * B.spin.turns; root.position.y += Math.sin(k * Math.PI) * 1.4;
         if (k >= 1) { B.spin = null; root.rotation.y = 0; }
       }
-      B.boat.wave(t + B.ph, sp);
+      B.boat.wave(t + B.ph, sp, this.unit * .27);
       // wakes: foam behind the boat and the classic V
       if (sp > .4) {
-        B.wake += sp * dt * 1.3;
+        B.wake += sp * dt * 1.3 * Math.min(1, 8 / this.unit);
         while (B.wake > 1) {
           B.wake -= 1; const sx = B.x - BOAT_LEN / 2 - .3;
           const tr = B.boat.cfg.trail, rgb = tr === 'rainbow' ? hue((t * .35 + B.ph) % 1) : null;
@@ -321,7 +328,9 @@ export const SCENE = {
     if (fb) { cx = fb.x; span = 26; depth = 18; }
     else {
       if (this.box.visible) maxX = Math.max(maxX, this.box.position.x);
-      cx = (minX + maxX) / 2 + 2; span = maxX - minX + BOAT_LEN * 3 + 8;
+      span = maxX - minX + BOAT_LEN * 3 + 8;
+      if (span > 150) { span = 150; minX = maxX - 150 + BOAT_LEN * 3 + 8; }   // long track: follow the front of the pack, the tail may leave the picture
+      cx = (minX + maxX) / 2 + 2;
     }
     const vf = THREE.MathUtils.degToRad(cam.fov), hfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.w / H);
     const vfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.h / H);

@@ -66,7 +66,7 @@ export function nudge(pid, d) {   // teacher fix: move a boat forward / back by 
   p.prog = Math.max(0, p.prog + d); SCENE.moveTo(pid, p.prog, d > 0 ? 'boost' : 'hit', 900); afterMove();
 }
 export function syncScene() {
-  ART.img = P().boatImg !== false;
+  ART.img = P().boatImg !== false; SCENE.setUnit(P().stepDist);
   SCENE.syncBoats(laneOrder().map(([pid, p]) => ({pid, color: UI.color(p), boat: p.boat, name: p.name, prog: p.prog, online: p.online || p.bot})));
   refreshTags();
 }
