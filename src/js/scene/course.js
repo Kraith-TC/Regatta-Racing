@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {bannerTexture} from './textures.js';
 import {ART, tex, size} from './art.js';
 
-export const LANE_W = 4;
+export const LANE_W = 5.2;
 
 function gate(word, span, color) {
   const g = new THREE.Group();
@@ -69,17 +69,22 @@ export class Course {
     line.rotation.x = -Math.PI / 2; line.position.set(finishX, .06, 0);
     this.group.add(line);
     // lane buoys between lanes
-    const rows = lanes + 1, step = 7, cols = Math.ceil((finishX + 20) / step) + 1;
+    const rows = lanes + 1, step = 7, cols = Math.ceil((finishX + 20) / step) + 4;
     const geo = new THREE.SphereGeometry(.32, 10, 8), mat = new THREE.MeshStandardMaterial({roughness: .4});
     const m = new THREE.InstancedMesh(geo, mat, rows * cols); const M = new THREE.Matrix4(), C = new THREE.Color();
     let k = 0;
     for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) {
-      const z = (r - (lanes) / 2) * LANE_W, x = -2 + i * step;
+      const z = (r - (lanes) / 2) * LANE_W, x = -2 + (i - 1) * step;
       M.makeTranslation(x, .05, z); m.setMatrixAt(k, M);
       const edge = r === 0 || r === rows - 1; C.set(edge ? (i % 2 ? '#ff3b4f' : '#ffffff') : (i % 2 ? '#ffd23a' : '#ffffff')); m.setColorAt(k, C); k++;
     }
     this.buoys = m; this.group.add(m);
     this.buildScenery(span, finishX);
+  }
+  /** the sea rolls past: buoys slide backward and wrap every two buoys; far islands drift slowly */
+  setDrift(d) {
+    if (this.buoys) this.buoys.position.x = -(d % 14);
+    if (this.scenery) this.scenery.position.x = -(d * .04);
   }
   tone(c) { this.toneC = c; for (const sp of this.pics || []) sp.material.color.set(c); }
   buildScenery(span, finishX) {
@@ -87,7 +92,7 @@ export class Course {
     const s = new THREE.Group();
     const pic = ART.img; this.pics = [];
     const isl = (rng, r) => { if (!pic) return island(rng, r); const [w, h] = size('island-1'), sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex('island-1'), transparent: true})); sp.center.set(.5, .1); sp.scale.set((rng() < .5 ? -1 : 1) * r * 3.2, r * 3.2 * h / w, 1); this.pics.push(sp); return sp; };
-    for (let x = -120; x < finishX + 220; x += 26 + rng() * 30) {   // islands on the far side
+    for (let x = -300; x < finishX + 220; x += 26 + rng() * 30) {   // islands on the far side
       const r = 5 + rng() * 9, is = isl(rng, r); is.position.set(x, 0, -span / 2 - 22 - rng() * 45); s.add(is);
     }
     for (let x = -100; x < finishX + 200; x += 60 + rng() * 60) {   // a few on the near side, far below the camera

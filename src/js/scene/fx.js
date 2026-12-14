@@ -88,13 +88,13 @@ export class Foam {
   /** o: {x,z,vx,vz,s0,s1,life,a} */
   add(o) { if (this.list.length >= this.max) this.list.shift(); this.list.push({vx: 0, vz: 0, s0: 1, s1: 3, life: 2, a: .6, rot: Math.random() * 6.28, ...o, max: o.life || 2}); }
   ring(x, z, n = 10, r = 1.5, a = .5) { for (let i = 0; i < n; i++) { const t = i / n * 6.28; this.add({x: x + Math.cos(t) * r * .4, z: z + Math.sin(t) * r * .4, vx: Math.cos(t) * r, vz: Math.sin(t) * r, s0: 1, s1: 2.6, life: 1.6, a}); } }
-  update(dt) {
+  update(dt, drift = 0) {   // drift: how fast the sea streams backward (foam rides with the water)
     let j = 0;
     const want = ART.img && tex('foam').userData.ready ? tex('foam') : this.codeTex, mat = this.mesh.material;   // Ken's foam picture when available
     if (mat.map !== want) { mat.map = want; mat.needsUpdate = true; }
     for (let i = this.list.length - 1; i >= 0; i--) { const f = this.list[i]; f.life -= dt; if (f.life <= 0) this.list.splice(i, 1); }
     for (const f of this.list) {
-      const k = 1 - f.life / f.max; f.x += f.vx * dt; f.z += f.vz * dt; f.vx *= .985; f.vz *= .985;
+      const k = 1 - f.life / f.max; f.x += (f.vx - drift) * dt; f.z += f.vz * dt; f.vx *= .985; f.vz *= .985;
       const s = f.s0 + (f.s1 - f.s0) * Math.sqrt(k);
       this.q.setFromAxisAngle(this.up, f.rot); this.s.set(s, 1, s); this.v.set(f.x, .045, f.z);
       this.m.compose(this.v, this.q, this.s); this.mesh.setMatrixAt(j, this.m);

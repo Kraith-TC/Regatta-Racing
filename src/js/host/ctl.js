@@ -41,9 +41,10 @@ function render() {
   if (box.dataset.sig === sig) return;   // unchanged: do not rebuild, so a click is never lost
   box.dataset.sig = sig; box.innerHTML = '';
   if (!s.players.length) box.append(el('div', {class: 'info', text: t('noPlayersT')}));
-  const inGame = s.phase !== 'lobby';
-  [...s.players].sort((a, b) => inGame ? b.prog - a.prog : a.lane - b.lane).forEach((p, i) => {
-    const c = playerCard({pid: p.pid, name: p.name, color: p.color, type: p.type, online: p.online, bot: p.bot, correct: inGame ? p.correct : null, item: p.item, rank: inGame ? i + 1 : 0,
+  const inGame = s.phase !== 'lobby', rk = new Map([...s.players].sort((a, b) => b.prog - a.prog).map((p, i) => [p.pid, i + 1]));   // race position (hidden progress)
+  // players who just answered float to the top, fastest first; the rest keep the race order
+  [...s.players].sort((a, b) => !inGame ? a.lane - b.lane : (a.a && b.a) ? a.a.t - b.a.t || b.prog - a.prog : a.a ? -1 : b.a ? 1 : b.prog - a.prog).forEach(p => {
+    const c = playerCard({pid: p.pid, name: p.name, color: p.color, type: p.type, online: p.online, bot: p.bot, correct: inGame ? p.correct : null, item: p.item, rank: inGame ? rk.get(p.pid) : 0,
       onRename: v => cmd('rename', {pid: p.pid, name: v}), onKick: () => cmd('kick', {pid: p.pid}), onNudge: inGame ? d => cmd('nudge', {pid: p.pid, d}) : null});
     if (p.a) c.querySelector('.pmid').append(el('span', {class: 'ans ' + (p.a.ok ? 'y' : 'n'), text: `${p.a.ok ? '✓' : '✗'} ${p.a.c} · ${p.a.t}s`}));
     else if (s.phase === 'question') c.querySelector('.pmid').append(el('span', {class: 'ans', text: '…'}));
@@ -61,7 +62,6 @@ export function initCtl() {
   $('#ctSet').onclick = () => openSettings();
   $('#ctLang').onclick = () => { G.P.lang = getLang() === 'en' ? 'vi' : 'en'; setLang(G.P.lang); saveP(); render(); if (!$('#settings').classList.contains('hide')) buildSettings(); };
   const B = {ctMain: 'main', ctPause: 'pause', ctUndo: 'undo', ctNew: 'new', ctEnd: 'end', ctBots: 'bots'};
-  $$('.ct-z [data-z]').forEach(b => b.onclick = () => cmd('view', {z: b.dataset.z}));
   $('#ctAuto').onclick = () => cmd('auto');
   for (const [id, c] of Object.entries(B)) $('#' + id).onclick = () => cmd(c);
   $$('[data-close]').forEach(b => b.onclick = () => b.closest('.ovl, #sizeP').classList.add('hide'));
