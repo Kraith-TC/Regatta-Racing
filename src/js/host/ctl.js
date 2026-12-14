@@ -9,7 +9,8 @@ import {ITEMS} from '../core/config.js';
 import {computeK, applySizes} from './ui.js';
 import {playerCard} from './pcard.js';
 import {openSettings, setSettingsHooks, buildSettings} from './settings.js';
-import {saveP} from './state.js';
+import {saveP, loadPrefs} from './state.js';
+import {CLOUD, startCloud, reconfig} from '../net/cloud.js';
 import {openTvWindow} from './twoscreen.js';
 
 let CHN = null, SNAP = null, lastSnapAt = 0, TV = null;
@@ -65,7 +66,9 @@ export function initCtl() {
   $('#ctAuto').onclick = () => cmd('auto');
   for (const [id, c] of Object.entries(B)) $('#' + id).onclick = () => cmd(c);
   $$('[data-close]').forEach(b => b.onclick = () => b.closest('.ovl, #sizeP').classList.add('hide'));
-  setSettingsHooks({changed: () => { applySizes(); document.body.dataset.theme = G.P.theme; setLang(G.P.lang); }, clearPlayers: () => cmd('clearPlayers')});
+  setSettingsHooks({changed: () => { applySizes(); document.body.dataset.theme = G.P.theme; setLang(G.P.lang); }, clearPlayers: () => cmd('clearPlayers'), network: () => reconfig()});
+  CLOUD.hooks.adopt = np => { G.P = loadPrefs(np); applySizes(); document.body.dataset.theme = G.P.theme; setLang(G.P.lang); render(); if (!$('#settings').classList.contains('hide')) buildSettings(); };   // settings from the account (the TV tab hears the storage event)
+  startCloud();
   addEventListener('resize', computeK);
   render(); void TV;
 }

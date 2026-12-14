@@ -14,6 +14,7 @@ import * as E from './engine.js';
 import {UI, computeK, applySizes, phoneLink} from './ui.js';
 import {startHost, kick} from './net.js';
 import {fbBase} from '../net/firebase-relay.js';
+import {CLOUD, startCloud, reconfig} from '../net/cloud.js';
 import {openSettings, buildSettings, setSettingsHooks, openSize, showHowto, makeDraggable} from './settings.js';
 
 const IS_TV = URLP.get('tv') === '1';
@@ -32,6 +33,7 @@ const BTN = {
   bUndo: () => E.undo(),
   bPlayers: () => UI.openPlayers(),
   bSet: () => openSettings(),
+  bAcct: () => openSettings('acct'),
   bHow: () => showHowto(0),
   bSize: () => openSize(),
   bMute: () => UI.toggleMute(),
@@ -114,11 +116,16 @@ function initTvLink() {
 /* settings changed in the teacher tab: reload them here */
 function onStorage(e) {
   if (e.key !== KEY_P) return;
-  const old = G.P, np = loadPrefs(LS.get(KEY_P, {}));
+  adoptPrefs(loadPrefs(LS.get(KEY_P, {})));
+}
+/** new settings arrived (teacher tab, or the cloud account): apply them to the running page */
+function adoptPrefs(np) {
+  const old = G.P;
   G.P = np; AU.bind(np);
-  if (np.bank !== old.bank) { reloadBank(); }
+  if (np.bank !== old.bank) { reloadBank(); if (G.S.phase === 'lobby') G.S.F = E.finishFor(np.maxQ > 0 ? Math.min(np.maxQ, G.BANK.length) : G.BANK.length); }
   if (np.fbUrl !== old.fbUrl || np.peerServer !== old.peerServer || np.room !== old.room) startHost();
   applyPrefs('all');
+  if (!$('#settings').classList.contains('hide')) buildSettings();
 }
 
 export async function initHost() {
@@ -126,6 +133,9 @@ export async function initHost() {
   // a link with ?fb=<database host> sets up Firebase on this browser (settings are per browser, so a second computer needs it once)
   const fbq = URLP.get('fb');
   if (fbq && fbBase(fbq) && P.fbUrl !== fbBase(fbq)) { P.fbUrl = fbBase(fbq); saveP(); }
+  const fbk = URLP.get('fbk'), fba = URLP.get('fba');   // the same link also carries the Firebase web key (sign-in) and auth domain
+  if (fbk && P.fbKey !== fbk) { P.fbKey = fbk; saveP(); }
+  if (fba && P.fbAuthDomain !== fba) { P.fbAuthDomain = fba; saveP(); }
   document.body.dataset.mode = 'host'; if (IS_TV) document.body.classList.add('tv');
   setLang(P.lang); computeK(); applySizes(); document.body.dataset.theme = P.theme;
   G.S = loadSession(); reloadBank();
@@ -145,7 +155,7 @@ export async function initHost() {
   setSettingsHooks({
     changed: what => { if (what === 'size-live') { applySizes(); UI.fitQ(); return; } applyPrefs(what === 'theme' || what === 'quality' ? what : 'all'); },
     bank: () => { reloadBank(); if (G.S.phase === 'lobby') G.S.F = E.finishFor(P.maxQ > 0 ? Math.min(G.P.maxQ, G.BANK.length) : G.BANK.length); UI.renderAll(); },
-    network: () => startHost(),
+    network: () => { startHost(); reconfig(); },
     confirm: txt => UI.confirm(txt),
     clearPlayers: async () => { if (await UI.confirm(t('clearP') + '?')) E.clearPlayers(); },
   });
@@ -161,8 +171,13 @@ export async function initHost() {
   });
   setInterval(E.tick, 100); UI.timerLoop();
   initTvLink(); startHost(); applyPrefs('all');
+  if (!IS_TV) {
+    CLOUD.hooks.adopt = adoptPrefs;
+    CLOUD.sub(() => { const b = $('#bAcct'); if (!b) return; const u = CLOUD.user; b.textContent = u ? (CLOUD.state === 'error' ? '👤⚠' : '👤✓') : '👤'; b.title = u ? `${u.name || u.email} · ${t('acSaved')} ${CLOUD.last ? new Date(CLOUD.last).toLocaleTimeString() : ''}` : t('tAcct'); });
+    startCloud();
+  }   // account + saved settings (the TV tab hears about changes through the storage event)
   if (G.S.phase === 'end') UI.showWinner();
   if (!P.howtoSeen && !IS_TV) showHowto(0);
-  window.__AR = {G, E, SCENE, UI};   // handy for tests / console
+  window.__AR = {G, E, SCENE, UI, CLOUD, saveP};   // handy for tests / console
   void getLang; void saveP; void buildSettings;
 }
