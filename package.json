@@ -12,8 +12,10 @@
     "test:art": "node tests/art.mjs",
     "test:two": "node tests/twoscreen.mjs",
     "test:players": "node tests/players.mjs",
+    "test:header": "node tests/header.mjs",
+    "test:lobby": "node tests/lobby.mjs",
     "test:visual": "node tests/visual.mjs",
-    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl && npm run test:garage && npm run test:art && npm run test:two && npm run test:players",
+    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl && npm run test:garage && npm run test:art && npm run test:two && npm run test:players && npm run test:lobby && npm run test:header",
     "test:ctl": "node tests/ctl.mjs"
   },
   "author": "Kiên Khúc",

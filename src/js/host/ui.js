@@ -32,7 +32,9 @@ export function phoneLink() {
   return u;
 }
 export function computeK() {
-  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  // Floor at 0.7: when the window is small (or the browser is zoomed in) the UI stops shrinking and the page scrolls instead,
+  // so browser zoom really enlarges buttons and text and nothing becomes unreachable.
+  const k = Math.max(0.7, Math.min(innerWidth / 1920, innerHeight / 1080));
   document.documentElement.style.setProperty('--k', k.toFixed(4));
 }
 const crowd = () => { const n = G.S ? Object.keys(G.S.players).length : 0; return n > 10 ? .78 : n > 6 ? .9 : 1; };
@@ -100,7 +102,8 @@ export const UI = {
     if (this._qrFor !== link) { this._qrFor = link; $('#qr').innerHTML = link ? qrSVG(link) : ''; }
     $('#lbTitle').textContent = t('join'); $('#lbSub').textContent = t('scan');
     $('#lbRoomL').textContent = t('room'); $('#lbRoom').textContent = P().room || '…';
-    $('#lbLink').textContent = link || '(Settings → Network → web address)';
+    $('#lbLink').textContent = link ? link.replace(/^https?:\/\//, '').replace(/\?.*$/, '') : '(Settings → Network → web address)'; $('#lbLink').title = link;   // short: the QR and the room code carry the rest
+    this._link = link;
     $('#bBots').textContent = '🤖 ' + t('addBots'); $('#bNoBots').textContent = t('clearBots');
     $('#bNoBots').classList.toggle('hide', !Object.values(S().players).some(p => p.bot));
     const list = laneOrder();
@@ -108,9 +111,15 @@ export const UI = {
     const box = $('#lbList');
     const sig = list.map(([id, p]) => [id, p.name, p.online, p.bot, p.boat && p.boat.type, this.color(p)].join('~')).join('|') + getLang();
     if (box.querySelector('input') || this._lbSig === sig) return;   // keep the cards still while somebody renames or a click is landing
-    this._lbSig = sig; box.innerHTML = '';
+    this._lbSig = sig; box.innerHTML = ''; box.classList.toggle('many', list.length > 6);
     if (!list.length) box.append(el('div', {class: 'info', text: t('noPlayers')}));
     for (const [id] of list) box.append(this.card(id, 0, false));
+  },
+  /** click the QR: big view for the back of the class; click again or Esc closes */
+  initQrZoom() {
+    const z = $('#qrZoom'), close = () => z.classList.add('hide');
+    $('.lb-qr').onclick = () => { const link = phoneLink(); if (!link) return; $('#qrBig').innerHTML = qrSVG(link); $('#qzCode').textContent = (P().room || ''); $('#qzLink').textContent = link.replace(/^https?:\/\//, '').replace(/[?#].*$/, ''); z.classList.remove('hide'); };
+    z.onclick = close; addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   },
   renderQuestion() {
     const s = S(), q = E.curQ(); if (!q) return;

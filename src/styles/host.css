@@ -3,17 +3,16 @@
    ============================================================ */
 #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 body:not([data-mode="host"]) #gl, body:not([data-mode="host"]) #tags, body:not([data-mode="host"]) #host { display: none; }
-#host { position: fixed; inset: 0; display: grid; pointer-events: none; padding: calc(var(--u) * 14); gap: calc(var(--u) * 12);
-  grid-template-columns: 1fr calc(var(--u) * 340 * var(--sb)); grid-template-rows: auto auto 1fr auto; }
-#host > * { pointer-events: auto; }
-#top { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(var(--u) * 12); }
+#host { position: fixed; inset: 0; display: grid; overflow: auto; overscroll-behavior: contain; padding: calc(var(--u) * 14); gap: calc(var(--u) * 12);
+  grid-template-columns: minmax(calc(var(--u) * 860), 1fr) calc(var(--u) * 340 * var(--sb)); grid-template-rows: auto auto minmax(calc(var(--u) * 220), 1fr) auto; }
+#top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 8) calc(var(--u) * 12); min-width: 0; }
 .brand { white-space: nowrap; flex: none; display: flex; align-items: center; gap: .3em; font-family: var(--disp); font-size: calc(var(--u) * 38 * var(--su)); letter-spacing: .03em; color: #fff;
   -webkit-text-stroke: calc(var(--u) * 3) #03263f; paint-order: stroke fill; text-shadow: 0 calc(var(--u) * 4) 0 #0006; }
 .brand .logo { filter: drop-shadow(0 3px 0 #0006); }
-.tools { display: flex; gap: calc(var(--u) * 6); flex-wrap: nowrap; flex: none; justify-content: flex-end; }
+.tools { display: flex; gap: calc(var(--u) * 6); flex-wrap: wrap; flex: 0 1 auto; min-width: 0; margin-left: auto; justify-content: flex-end; }
 #top .tools .btn.ic { min-width: calc(var(--u) * 58 * var(--su)); }
 #top .chip { flex: none; }
-body.tv .tch { display: none !important; }
+body.tv .tch:not(#zoomB) { display: none !important; }
 #net.on { border-color: var(--ok); } #net.err { border-color: var(--bad); background: #5a0d18cc; }
 
 #qPanel, #lobby { grid-column: 1; grid-row: 2; }
@@ -42,8 +41,9 @@ body.tv .tch { display: none !important; }
 #qBar { height: calc(var(--u) * 12 * var(--sq)); border-radius: 99px; background: #0008; overflow: hidden; }
 #qBar i { display: block; height: 100%; width: 100%; transform-origin: left; background: linear-gradient(90deg, #ff4d5e, #ffd23a, #3dff8b); }
 
-#lobby { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr); gap: calc(var(--u) * 20); padding: calc(var(--u) * 18); height: calc(var(--u) * 330 * var(--sq)); }
-.lb-qr #qr { height: 100%; aspect-ratio: 1; background: #fff; border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 8); }
+#lobby { display: grid; grid-template-columns: auto minmax(calc(var(--u) * 360), 1fr) minmax(0, 1.5fr); gap: calc(var(--u) * 20); padding: calc(var(--u) * 18); min-height: calc(var(--u) * 330 * var(--sq)); max-height: max(60vh, calc(var(--u) * 420)); min-width: 0; max-width: 100%; align-items: start; }
+#lobby .lb-qr { cursor: zoom-in; }
+.lb-qr #qr { height: calc(var(--u) * 294 * var(--sq)); aspect-ratio: 1; background: #fff; border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 8); }
 .lb-qr #qr svg { width: 100%; height: 100%; display: block; }
 .lb-info { display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 10); min-width: 0; }
 .lb-title { font-family: var(--disp); font-size: calc(var(--u) * 56 * var(--sq)); letter-spacing: .03em; color: #fff; -webkit-text-stroke: calc(var(--u) * 3) #000; paint-order: stroke fill; line-height: 1; }
@@ -52,7 +52,12 @@ body.tv .tch { display: none !important; }
 .lb-code b { font-size: calc(var(--u) * 64 * var(--sq)); letter-spacing: .12em; color: var(--acc); -webkit-text-stroke: calc(var(--u) * 2) #000; paint-order: stroke fill; }
 .lb-link { font-size: calc(var(--u) * 18 * var(--sq)); color: #cfe9ff; word-break: break-all; }
 .lb-btns { display: flex; gap: .5em; }
-.lb-players { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 8); overflow: hidden; }
+.lb-players { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 8); overflow: hidden; }
+#lbList { overflow-y: auto; min-height: 0; max-height: calc(var(--u) * 236 * var(--sq)); padding-right: .2em; }
+#lbList .pcard { font-size: calc(var(--u) * 22 * var(--sq)); }
+#lbList.many { grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); }
+#lbList.many .pcard { font-size: calc(var(--u) * 17 * var(--sq)); padding: .25em .4em; }
+#lbList.many .pcard small { display: none; }
 .lb-ph { font-weight: 800; font-size: calc(var(--u) * 26 * var(--sq)); }
 #lbList { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 8); align-content: flex-start; }
 .pchip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em .25em .3em; border-radius: 99px; background: #000b; border: calc(var(--u) * 3) solid var(--c); font-weight: 800; font-size: calc(var(--u) * 24 * var(--sq)); animation: popin .35s; }
@@ -162,6 +167,13 @@ body.moving #qPanel { transform: translateY(-135%); opacity: 0; pointer-events: 
 /* teacher zoom buttons over the race */
 #zoomB { position: absolute; right: calc(var(--u) * 12); bottom: calc(var(--u) * 12); z-index: 6; display: flex; gap: calc(var(--u) * 6); opacity: .55; transition: opacity .2s; }
 #zoomB:hover { opacity: 1; }
-body.tv #zoomB { display: none; }
 .stand .medal img { height: calc(var(--u) * 130); width: auto; filter: drop-shadow(0 calc(var(--u) * 6) calc(var(--u) * 8) #0009); }
 .stand.r1 .medal img { height: calc(var(--u) * 190); }
+
+/* QR zoom */
+#qrZoom { z-index: 60; cursor: zoom-out; }
+#qrZoom .dlg { display: grid; justify-items: center; gap: calc(var(--u) * 12); padding: calc(var(--u) * 24); max-width: 94vw; max-height: 96vh; }
+#qrZoom #qrBig { width: min(64vh, 70vw); aspect-ratio: 1; background: #fff; border-radius: calc(var(--u) * 20); padding: calc(var(--u) * 16); }
+#qrZoom #qrBig svg { width: 100%; height: 100%; display: block; }
+#qrZoom .qz-code { font-family: var(--disp); font-size: calc(var(--u) * 84); color: var(--acc); letter-spacing: .12em; -webkit-text-stroke: calc(var(--u) * 3) #000; paint-order: stroke fill; }
+#qrZoom .qz-link { font-size: calc(var(--u) * 22); color: #cfe9ff; word-break: break-all; text-align: center; max-width: 90vw; }
