@@ -14,9 +14,10 @@
     "test:players": "node tests/players.mjs",
     "test:header": "node tests/header.mjs",
     "test:pack": "node tests/pack.mjs",
+    "test:fb": "node tests/fbsetup.mjs",
     "test:lobby": "node tests/lobby.mjs",
     "test:visual": "node tests/visual.mjs",
-    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl && npm run test:garage && npm run test:art && npm run test:two && npm run test:players && npm run test:lobby && npm run test:header && npm run test:pack && npm run test:target",
+    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl && npm run test:garage && npm run test:art && npm run test:two && npm run test:players && npm run test:lobby && npm run test:header && npm run test:pack && npm run test:fb && npm run test:target",
     "test:ctl": "node tests/ctl.mjs",
     "test:target": "node tests/target.mjs"
   },

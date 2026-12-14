@@ -30,6 +30,10 @@ try {
   const d1 = await p.evaluate(() => window.__AR.SCENE.drift);
   assert.ok(d1 - d0 > .5, `scenery must keep moving during a question (moved ${d1 - d0})`);
   assert.ok(await p.evaluate(() => window.__AR.SCENE.pace() > 3), 'cruise pace while a question is open');
+  // wave crests run along the track and travel against the boats (toward the start), not with them
+  const sh = await p.evaluate(() => { const S = window.__AR.SCENE, crest = () => { let best = -2, bx = 0; for (let x = 0; x < 84; x += .25) { const v = S.swell(x, 0).s; if (v > best) { best = v; bx = x; } } return bx; };
+    const d = S.drift; S.drift = 0; S.wT = 5; const a = crest(); S.wT = 6; const b = crest(); S.drift = d; return ((b - a) % 83.78 + 83.78) % 83.78; });
+  assert.ok(sh > 40, `crests must move toward -x (against the boats), shift was ${sh}`);
   ok = true; console.log('PACK OK');
 } catch (e) { console.error(e); }
 await browser.close(); server.close(); process.exit(ok ? 0 : 1);
