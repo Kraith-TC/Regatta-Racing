@@ -10,6 +10,8 @@ import {$, el, clamp, download, fileToDataURL, mkCode} from '../core/util.js';
 import {t} from '../core/i18n.js';
 import {parseBank, bankToCSV} from '../core/questions.js';
 import {AU} from '../core/audio.js';
+import {fbBase, fbHostName} from '../net/firebase-relay.js';
+import {baseUrl} from './ui.js';
 import {LS, IDB} from '../core/storage.js';
 
 const P = () => G.P;
@@ -127,8 +129,19 @@ function tabSound(p) {
       AU.uploads[c] ? el('button', {class: 'btn', text: t('reset'), onclick: async () => { await AU.setUpload(c, null); changed('sound'); buildSettings(); }}) : null, fi)));
   }
 }
+/** a link that sets Firebase up on any other computer: open it once there (settings are saved per browser) */
+function setupLink() {
+  const fb = fbBase(P().fbUrl); if (!fb) return '';
+  const b = baseUrl(); return b ? `${b}?fb=${encodeURIComponent(fbHostName(P().fbUrl))}` : '';
+}
 function tabNet(p) {
+  const copyBtn = el('button', {class: 'btn', text: '📋 ' + t('fbCopy'), onclick: async () => {
+    const link = setupLink(); if (!link) { copyBtn.textContent = '⚠ ' + t('fbNone'); return; }
+    try { await navigator.clipboard.writeText(link); copyBtn.textContent = '✓ ' + t('fbCopied'); } catch (e) { window.prompt(t('fbCopy'), link); }
+    setTimeout(() => { copyBtn.textContent = '📋 ' + t('fbCopy'); }, 2500);
+  }});
   p.append(fld(t('fbUrl'), t('fbH'), tin('fbUrl', 'https://xxxx-default-rtdb.firebaseio.com')),
+    fld(t('fbCopy'), t('fbCopyH'), copyBtn),
     fld(t('peerServer'), '', tin('peerServer', 'https://my-peer-server.example.com')),
     fld(t('phoneUrl'), '', tin('phoneUrl', 'https://kraith-tc.github.io/Regatta-Racing/')),
     fld(t('newRoom'), P().room, el('button', {class: 'btn', text: '🔄 ' + t('newRoom'), onclick: () => { P().room = mkCode(5); changed('room'); HOOK.network(); buildSettings(); }})));
