@@ -9,9 +9,10 @@
     "test:unit": "node --test tests/questions.test.mjs",
     "test:e2e": "node tests/e2e.mjs",
     "test:garage": "node tests/garage.mjs",
-    "test:art": "node tests/art.mjs",
+    "test:art": "node tests/art.mjs && node tests/twoscreen.mjs",
+    "test:two": "node tests/twoscreen.mjs",
     "test:visual": "node tests/visual.mjs",
-    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl && npm run test:garage && npm run test:art",
+    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl && npm run test:garage && npm run test:art && npm run test:two",
     "test:ctl": "node tests/ctl.mjs"
   },
   "author": "Kiên Khúc",

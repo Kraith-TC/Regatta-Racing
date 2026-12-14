@@ -9,6 +9,7 @@ import {AU} from '../core/audio.js';
 import {LS} from '../core/storage.js';
 import {URLP} from '../net/transport.js';
 import {SCENE} from '../scene/scene.js';
+import {launchTwoScreens} from './twoscreen.js';
 import * as E from './engine.js';
 import {UI, computeK, applySizes, phoneLink} from './ui.js';
 import {startHost, kick} from './net.js';
@@ -35,6 +36,7 @@ const BTN = {
   bMute: () => UI.toggleMute(),
   bLang: () => UI.toggleLang(),
   bFull: () => toggleFull(),
+  bTwo: () => launchTwoScreens(),
   bNew: async () => { if (await UI.confirm(t('confirmNew'))) E.newGame(); },
   bEnd: async () => { if (G.S.phase !== 'lobby' && await UI.confirm(t('confirmEnd'))) E.endGame(); },
   bBots: () => E.addBots(2),

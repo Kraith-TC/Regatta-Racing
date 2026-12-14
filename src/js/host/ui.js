@@ -86,6 +86,7 @@ export const UI = {
     $('#bUndo').disabled = !G.undo.length;
     $('#bMute').textContent = P().mute ? '🔇' : '🔊';
     $('#bLang').textContent = getLang() === 'en' ? 'VI' : 'EN';
+    $('#bTwo').textContent = '🖥️ ' + t('twoScreens'); $('#bTwo').title = t('twoScreensT');
   },
   renderNet() {
     const st = G.NET.status, n = $('#net');

@@ -9,21 +9,14 @@ import {ITEMS} from '../core/config.js';
 import {computeK, applySizes} from './ui.js';
 import {openSettings, setSettingsHooks, buildSettings} from './settings.js';
 import {saveP} from './state.js';
+import {openTvWindow} from './twoscreen.js';
 
 let CHN = null, SNAP = null, lastSnapAt = 0, TV = null;
 const cmd = (c, extra) => CHN && CHN.postMessage({t: 'cmd', c, ...extra});
 
 async function openTv() {
-  const url = location.pathname + '?tv=1' + (new URLSearchParams(location.search).get('net') === 'local' ? '&net=local' : '');
-  let feat = 'popup=yes,width=1280,height=720';
-  try {   // put the TV window on the OTHER screen when the browser allows it
-    if ('getScreenDetails' in window) {
-      const sd = await window.getScreenDetails(), other = sd.screens.find(s => s !== sd.currentScreen);
-      if (other) feat = `popup=yes,left=${other.availLeft},top=${other.availTop},width=${other.availWidth},height=${other.availHeight}`;
-    }
-  } catch (e) { /* permission refused: normal window */ }
-  TV = window.open(url, 'answerregatta_tv', feat);
-  $('#ctHint').textContent = t('tvHint');
+  TV = await openTvWindow();
+  $('#ctHint').textContent = TV ? t('tvHint') : t('twoBlocked');
 }
 function render() {
   const s = SNAP, live = s && Date.now() - lastSnapAt < 2500;
