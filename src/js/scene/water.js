@@ -35,10 +35,10 @@ export function makeSea(normals) {
         vec3 n = normalize(vec3(n1.x + n2.x + n3.x * 1.4, 7., n1.y + n2.y + n3.y * 1.4));
         // now and then a set of big waves rolls through (same maths as SCENE.swell, so the boats ride them)
         float cyc = mod(uT, 22.), env = smoothstep(0., 3., cyc) * (1. - smoothstep(10., 13., cyc));
-        float ph = dot(wp, vec2(.48, .88)) * .075 - uT * .85;
+        float ph = wp.x * .075 + uT * .6;   // crests lie across the track and travel against the boats (toward the start)
         float near = clamp(1. - length(vV) / 700., 0., 1.);
-        float crest = pow(max(sin(ph + .6 * sin(wp.x * .03 + uT * .3)), 0.), 9.) * env * near;
-        n = normalize(n + vec3(.48, 0., .88) * cos(ph) * env * 1.4 * near);
+        float crest = pow(max(sin(ph + .6 * sin(wp.y * .05 + uT * .3)), 0.), 9.) * env * near;
+        n = normalize(n + vec3(1., 0., 0.) * cos(ph) * env * 1.4 * near);
         vec3 V = normalize(vV);
         float fres = pow(1. - max(dot(n, V), 0.), 3.);
         float dist = length(vV);
