@@ -66,5 +66,85 @@
  "island-1": [
   640,
   281
+ ],
+ "medal-silver": [
+  270,
+  400
+ ],
+ "medal-bronze": [
+  320,
+  400
+ ],
+ "podium": [
+  640,
+  302
+ ],
+ "icon-mine": [
+  224,
+  256
+ ],
+ "trophy": [
+  301,
+  420
+ ],
+ "boom": [
+  512,
+  472
+ ],
+ "hat-crown": [
+  300,
+  262
+ ],
+ "flag-star": [
+  182,
+  200
+ ],
+ "flag-heart": [
+  182,
+  200
+ ],
+ "flag-bolt": [
+  182,
+  200
+ ],
+ "flag-smile": [
+  182,
+  200
+ ],
+ "flag-crown": [
+  182,
+  200
+ ],
+ "flag-anchor": [
+  182,
+  200
+ ],
+ "flag-paw": [
+  182,
+  200
+ ],
+ "flag-music": [
+  183,
+  200
+ ],
+ "hat-pirate": [
+  300,
+  181
+ ],
+ "hat-cap": [
+  300,
+  199
+ ],
+ "hat-helmet": [
+  281,
+  300
+ ],
+ "rocket-fly": [
+  320,
+  142
+ ],
+ "back-fan": [
+  420,
+  413
  ]
 }

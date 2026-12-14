@@ -13,9 +13,9 @@ Game đua thuyền 3D trả lời câu hỏi tiếng Anh cho lớp học. TV/má
    - Đúng: tăng tốc. Người đúng **nhanh nhất** được tăng tốc mạnh nhất.
    - Sai: thuyền chậm lại (bốc khói). Không trả lời: thuyền chạy chậm.
 5. Câu có 🎁 **ITEM BOX** (câu đánh dấu khó): ai trả lời đúng đều nhận 1 vật phẩm, bấm nút trên điện thoại để dùng:
-   - 🛡️ **Khiên bong bóng**: chặn 1 lần tên lửa / chuối (hết sau 3 câu).
+   - 🛡️ **Khiên bong bóng**: chặn 1 lần tên lửa / thủy lôi (hết sau 3 câu).
    - 🚀 **Tên lửa**: bắn thuyền ngay trước mặt, đẩy lùi. Người dẫn đầu bắn thì được tăng tốc.
-   - 🍌 **Vỏ chuối**: ném vào thuyền ngay phía sau, làm nó xoay vòng.
+   - 💣 **Thủy lôi có gai**: thả vào thuyền ngay phía sau, nổ đẩy nó lùi.
 6. Thuyền đầu tiên qua vạch **FINISH** thắng (hoặc xa nhất khi hết câu hỏi).
 
 Giáo viên bấm **Next** để sang câu tiếp, hoặc bật *Next question automatically* trong Cài đặt.

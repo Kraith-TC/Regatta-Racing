@@ -163,3 +163,5 @@ body.moving #qPanel { transform: translateY(-135%); opacity: 0; pointer-events: 
 #zoomB { position: absolute; right: calc(var(--u) * 12); bottom: calc(var(--u) * 12); z-index: 6; display: flex; gap: calc(var(--u) * 6); opacity: .55; transition: opacity .2s; }
 #zoomB:hover { opacity: 1; }
 body.tv #zoomB { display: none; }
+.stand .medal img { height: calc(var(--u) * 130); width: auto; filter: drop-shadow(0 calc(var(--u) * 6) calc(var(--u) * 8) #0009); }
+.stand.r1 .medal img { height: calc(var(--u) * 190); }

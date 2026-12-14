@@ -1,8 +1,9 @@
 /* ============================================================
-   ITEM MESHES: mystery box, rocket, banana, bubble shield, item icons
+   ITEM MESHES: mystery box, rocket, sea mine, bubble shield, item icons
    ============================================================ */
 import * as THREE from 'three';
 import {itemBoxTexture, emojiTexture} from './textures.js';
+import {tex, ART} from './art.js';
 
 export function makeItemBox() {
   const g = new THREE.Group();
@@ -27,13 +28,18 @@ export function makeRocket() {
   const glow = new THREE.Mesh(new THREE.SphereGeometry(.3, 10, 8), new THREE.MeshBasicMaterial({color: '#ffc040'})); glow.position.x = -.85; g.add(glow);
   return g;
 }
-export function makeBanana() {
-  const pts = []; for (let i = 0; i <= 10; i++) { const a = -1 + i / 5; pts.push(new THREE.Vector3(a * .9, (1 - a * a) * .45, 0)); }
-  const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, .2, 8);
-  const pos = geo.attributes.position; const cols = [];
-  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); const tip = Math.abs(x) > .78; cols.push(...(tip ? [.35, .22, .1] : [1, .84, .18])); }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .5}));
+export function makeMine() {   // spiked sea mine: dark ball, horn spikes, red warning lamp
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(.7, 18, 14), new THREE.MeshStandardMaterial({color: '#2b3340', roughness: .45, metalness: .6}));
+  g.add(body);
+  const spike = new THREE.ConeGeometry(.15, .5, 8), mat = new THREE.MeshStandardMaterial({color: '#7b8798', roughness: .4, metalness: .7});
+  const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 1, 1], [-1, 1, 1], [1, -1, 1], [1, 1, -1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1], [-1, -1, -1]];
+  for (const d of dirs) {
+    const v = new THREE.Vector3(...d).normalize(), m = new THREE.Mesh(spike, mat);
+    m.position.copy(v).multiplyScalar(.88); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); g.add(m);
+  }
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({color: '#ff3b2f'})); lamp.position.set(0, .74, 0); g.add(lamp);
+  return g;
 }
 export function makeShield() {
   const mat = new THREE.ShaderMaterial({
@@ -48,7 +54,8 @@ export function makeShield() {
 }
 const iconTex = {};
 export function itemIcon(kind, emoji) {
-  const t = iconTex[kind] || (iconTex[kind] = emojiTexture(emoji));
+  const pic = ART.img && {rocket: 'icon-rocket', mine: 'icon-mine'}[kind];
+  const t = pic ? tex(pic) : iconTex[kind] || (iconTex[kind] = emojiTexture(emoji));
   const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, depthTest: false, transparent: true})); s.scale.set(2, 2, 1); s.renderOrder = 10;
   return s;
 }

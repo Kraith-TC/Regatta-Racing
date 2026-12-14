@@ -17,10 +17,10 @@ export const AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐵', '🐰', 
 export const ITEMS = {
   shield: {icon: '🛡️', color: '#3de7ff'},
   rocket: {icon: '🚀', color: '#ff5a2a'},
-  banana: {icon: '🍌', color: '#ffd83d'},
+  mine: {icon: '💣', color: '#ff5a4a'},
 };
 
-export const SND_CATS = ['click', 'join', 'start', 'suspense', 'boost', 'slow', 'item', 'rocket', 'hit', 'banana', 'shield', 'win'];
+export const SND_CATS = ['click', 'join', 'start', 'suspense', 'boost', 'slow', 'item', 'rocket', 'hit', 'mine', 'shield', 'win'];
 
 export const DEF = {
   lang: 'en', theme: 'day', quality: 'auto',
@@ -31,8 +31,8 @@ export const DEF = {
   noAnsStep: 30,          // % of a normal step when a player does not answer
   wrongStep: 10,          // % of a normal step when a player answers wrong (slows down)
   itemEvery: 0,           // 0 = item boxes only on hard questions; N = also every N-th question
-  itemW: {shield: 30, rocket: 40, banana: 30},
-  rocketHit: 80, bananaHit: 50,   // % of a step lost when hit
+  itemW: {shield: 30, rocket: 40, mine: 30},
+  rocketHit: 80, mineHit: 50,   // % of a step lost when hit
   shieldQs: 3,            // a shield lasts this many questions (or until it blocks one hit)
   botAcc: 70,
   // sound

@@ -54,7 +54,7 @@ export const AU = {
     item(o) { [880, 1109, 1319, 1760].forEach((f, i) => AU.pan(f, .4, .14, i * .06, o)); },
     rocket(o) { AU.noise(1.1, .35, 'bandpass', 1800, 300, 0, o); AU.tone(900, 1, 'sawtooth', .1, 200, 0, o); },
     hit(o) { AU.noise(1, .7, 'lowpass', 2200, 60, 0, o); AU.tone(120, .8, 'sine', .7, 35, 0, o); AU.noise(1.2, .25, 'highpass', 3000, 800, .15, o); },
-    banana(o) { AU.tone(500, .35, 'sine', .25, 1400, 0, o); AU.tone(1400, .4, 'sine', .2, 300, .3, o); AU.noise(.6, .3, 'lowpass', 1500, 200, .45, o); },
+    mine(o) { AU.tone(500, .35, 'sine', .25, 1400, 0, o); AU.tone(1400, .4, 'sine', .2, 300, .3, o); AU.noise(.6, .3, 'lowpass', 1500, 200, .45, o); },
     shield(o) { [1319, 1568, 2093].forEach((f, i) => AU.tone(f, .7, 'triangle', .12, f * 1.02, i * .04, o)); },
     win(o) { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => AU.pan(f, i === 5 ? 1 : .3, .22, i * .16, o)); [262, 330, 392].forEach(f => AU.tone(f, 1.4, 'triangle', .09, null, .85, o)); },
   },

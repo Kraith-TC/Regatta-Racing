@@ -15,6 +15,10 @@ MAP = {
   'k5pyf5': ('bow-shark', 420, 88), 'q4l9yc': ('bow-dragon', 420, 88), 'pjmok1': ('back-twin', 420, 88),
   'gccz5c': ('icon-shield', 256, 88), 'r0otjn': ('icon-rocket', 256, 88), 'ki9qwh': ('splash', 512, 85),
   'hvtvks': ('island-1', 640, 85), 'xgbi6p': ('banner-finish', 2048, 85), 'r8g95i': ('sky', 2048, 78), 'vwp48v': ('water', 512, 80), '6w5i5m': ('foam', 256, 88),
+  # second batch: spiked mine, pieces for the garage, finale pictures, effects
+  '6hbcxh': ('icon-mine', 256, 88), 'cvjwio': ('hat-crown', 300, 88), 'te7wlm': ('hat-pirate', 300, 88), 'f7zgxh': ('hat-cap', 300, 88),
+  'gm5n97': ('hat-helmet', 300, 88), '3jqlgd': ('back-fan', 420, 88), '6uqlal': ('boom', 512, 85), 'ba11vy': ('rocket-fly', 320, 88),
+  'uuuhzs': ('trophy', 420, 90), 'dc6goy': ('podium', 640, 88), 'iybmbd': ('MEDALS', 400, 90), 'imvu0z': ('FLAGS', 200, 88),
 }
 def clean_corner(im):
     w, h = im.size; box = (int(w * .80), int(h * .84), int(w * .97), int(h * .97))
@@ -30,18 +34,42 @@ def clean_corner(im):
     dst = a[box[1]:box[3], box[0]:box[2], :3].astype(float)
     a[box[1]:box[3], box[0]:box[2], :3] = (src * m[..., None] + dst * (1 - m[..., None])).astype('uint8')
     return Image.fromarray(a)
-man = {}
+def key_magenta(im):
+    """flat magenta background -> transparent (soft edge, magenta fringe removed)"""
+    a = np.array(im).astype(float); r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    m = np.minimum(r, b) - g
+    al = 1 - np.clip((m - 70) / 110, 0, 1)
+    fr = m > 40
+    cap = g + 40
+    a[..., 0] = np.where(fr, np.minimum(r, cap), r); a[..., 2] = np.where(fr, np.minimum(b, cap), b)
+    a[..., 3] = a[..., 3] * al
+    return Image.fromarray(a.astype('uint8'))
+def trim(im):
+    bb = im.getchannel('A').point(lambda v: 255 if v > 10 else 0).getbbox()
+    return im.crop(bb) if bb else im
+def save(name, im, mx, q, man):
+    im.thumbnail((mx, mx), Image.LANCZOS); p = os.path.join(OUT, name + '.webp'); im.save(p, 'WEBP', quality=q, method=6)
+    man[name] = [im.size[0], im.size[1]]; print(f'{name:14s} {im.size}  {os.path.getsize(p) // 1024} KB')
+man = json.load(open(os.path.join(OUT, 'manifest.json'))) if os.path.exists(os.path.join(OUT, 'manifest.json')) else {}
 for f in sorted(glob.glob(os.path.join(SRC, '*Gemini_Generated_Image_*.png'))):
     key = next((k for k in MAP if k in os.path.basename(f)), None)
     if not key: print('skip', f); continue
     name, mx, q = MAP[key]; im = Image.open(f).convert('RGBA')
+    if name in ('trophy', 'podium', 'MEDALS'): im = key_magenta(im)
+    if name == 'MEDALS':
+        im = clean_corner(im); w, h = im.size
+        for i, nm in enumerate(('medal-silver', 'medal-bronze')): save(nm, trim(im.crop((i * w // 2, 0, (i + 1) * w // 2, h))), mx, q, man)
+        continue
+    if name == 'FLAGS':
+        im = clean_corner(im); w, h = im.size
+        for i, nm in enumerate(('star', 'heart', 'bolt', 'smile', 'crown', 'anchor', 'paw', 'music')):
+            c, r = i % 4, i // 4; save('flag-' + nm, trim(im.crop((c * w // 4, r * h // 2, (c + 1) * w // 4, (r + 1) * h // 2))), mx, q, man)
+        continue
     if name not in ('banner-finish', 'sky', 'water'): im = clean_corner(im)
     elif name == 'water': im = clean_corner(im)
     if name not in ('sky', 'water'):
         bb = im.getchannel('A').point(lambda v: 255 if v > 10 else 0).getbbox()
         if bb: im = im.crop(bb)
     else: im = im.convert('RGB')
-    im.thumbnail((mx, mx), Image.LANCZOS)
-    p = os.path.join(OUT, name + '.webp'); im.save(p, 'WEBP', quality=q, method=6)
-    man[name] = [im.size[0], im.size[1]]; print(f'{name:14s} {im.size}  {os.path.getsize(p) // 1024} KB')
+    save(name, im, mx, q, man)
 json.dump(man, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)

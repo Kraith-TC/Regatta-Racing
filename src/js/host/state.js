@@ -17,7 +17,10 @@ export const G = {
   undo: [],
 };
 export function loadPrefs(saved) {
-  const p = deepMerge(DEF, saved || {});
+  saved = saved || {};   // old saves: the banana became the sea mine
+  if (saved.itemW && 'banana' in saved.itemW) { saved.itemW.mine = saved.itemW.banana; delete saved.itemW.banana; }
+  if ('bananaHit' in saved) { saved.mineHit = saved.bananaHit; delete saved.bananaHit; }
+  const p = deepMerge(DEF, saved);
   if (!p.bank || !String(p.bank).trim()) p.bank = DEF.bank;
   return p;
 }
@@ -35,7 +38,7 @@ export function loadSession() {
   const s = LS.get(KEY_S, null);
   if (!s || !s.players || Date.now() - (s.savedAt || 0) > 6 * 3600e3) return freshState();
   const S = {...freshState(), ...s, ans: {}, paused: false};
-  for (const p of Object.values(S.players)) p.online = !!p.bot;
+  for (const p of Object.values(S.players)) { p.online = !!p.bot; if (p.item === 'banana') p.item = 'mine'; }
   if (S.phase === 'question' || S.phase === 'countdown') S.phase = S.qi >= 0 ? 'review' : 'lobby';
   return S;
 }

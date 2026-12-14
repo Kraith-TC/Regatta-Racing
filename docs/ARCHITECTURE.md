@@ -35,7 +35,7 @@ phone link gets `&fb=`), and a BroadcastChannel relay (`?net=local`) used by the
 - The camera uses `setViewOffset` so the pack is centred in the free area left by the HTML panels, and its
   distance fits both the spread of the boats and the number of lanes.
 - `boat.js`: speedboat built from code. `fx.js`: pooled particles + instanced foam (wakes). `course.js`: gates,
-  buoys, islands. `items.js`: item box, rocket, banana, shield. `textures.js`: all textures drawn on canvas.
+  buoys, islands. `items.js`: item box, rocket, sea mine, shield. `textures.js`: all textures drawn on canvas.
 
 ## Build
 

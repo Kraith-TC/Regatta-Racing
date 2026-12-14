@@ -46,7 +46,7 @@ function options(tab) {
   return PARTS[tab];
 }
 function draw() {
-  const tabs = $('#gvTabs'); tabs.innerHTML = ''; const tabs_ = () => TABS.filter(([k]) => !(ART.img && (k === 'top' || k === 'hat')));
+  const tabs = $('#gvTabs'); tabs.innerHTML = ''; const tabs_ = () => TABS.filter(([k]) => !(ART.img && k === 'top'));
   if (!tabs_().some(([k]) => k === G.tab)) G.tab = 'type';
   for (const [k, lab] of tabs_()) tabs.append(el('button', {class: 'gv-tab' + (G.tab === k ? ' on' : ''), text: t(lab), onclick: () => { G.tab = k; draw(); }}));
   const box = $('#gvOpts'); box.innerHTML = '';

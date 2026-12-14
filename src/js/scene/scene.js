@@ -15,7 +15,7 @@ import {ART, tex} from './art.js';
 import {boatKey} from '../core/garage.js';
 import {Particles, Foam} from './fx.js';
 import {Course, LANE_W} from './course.js';
-import {makeItemBox, makeRocket, makeBanana, makeShield, itemIcon} from './items.js';
+import {makeItemBox, makeRocket, makeMine, makeShield, itemIcon} from './items.js';
 
 export const UNIT = 6;   // default world units per step; the real value is SCENE.unit (teacher setting)
 const CAM_DIR = new THREE.Vector3(-.45, .5, 1).normalize(), ELEV = Math.asin(CAM_DIR.y);   // world units per "step" of progress
@@ -197,7 +197,12 @@ export const SCENE = {
     B.spin = {t0: performance.now(), dur: 1100 * spins / 2, turns: spins};
     if (big) { this.fx.fire(B.x, 1.2, B.z, 40); this.fx.smoke(B.x, 1, B.z, 24, '#3a3a40'); }
     this.fx.spray(B.x, .3, B.z, 50, 0, 1.4); this.foam.ring(B.x, B.z, 14, 4, .7);
-    if (ART.img) this.splashPic(B.x, B.z, big ? 7 : 5);
+    if (ART.img) { this.splashPic(B.x, B.z, big ? 7 : 5); this.boomPic(B.x, B.z, big ? 9 : 10); }
+  },
+  /** Ken's explosion picture grows and fades above the boat */
+  boomPic(x, z, w) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex('boom'), transparent: true, depthWrite: false, depthTest: false, fog: false})); sp.center.set(.5, .2); sp.position.set(x, 1, z); sp.renderOrder = 9; this.scene.add(sp);
+    this.anim(850, k => { const e = easeOut(Math.min(1, k * 2.2)); sp.scale.set(w * (.2 + .8 * e), w * (.2 + .8 * e) * .92, 1); sp.material.opacity = k < .45 ? 1 : 1 - (k - .45) / .55; }, () => { this.scene.remove(sp); sp.material.dispose(); });
   },
   /** Ken's splash picture pops up and fades */
   splashPic(x, z, w) {
@@ -212,7 +217,7 @@ export const SCENE = {
     return new Promise(res => this.anim(1150, k => {
       const p2 = new THREE.Vector3(B.x, 1.4, B.z), c = p0.clone().lerp(p2, .5); c.y += 7 + Math.abs(p2.x - p0.x) * .08;
       const e = k, a = p0.clone().multiplyScalar((1 - e) ** 2).add(c.clone().multiplyScalar(2 * (1 - e) * e)).add(p2.clone().multiplyScalar(e * e));
-      m.position.copy(a); dir.subVectors(a, prev); if (dir.lengthSq() > 1e-6) { if (pic) m.material.rotation = Math.atan2(dir.y * 1.2, dir.x) - Math.PI / 4; else m.quaternion.setFromUnitVectors(X, dir.normalize()); } prev.copy(a);
+      m.position.copy(a); dir.subVectors(a, prev); if (dir.lengthSq() > 1e-6) { if (pic) { const ang = Math.atan2(dir.y * 1.2, Math.abs(dir.x)); m.material.rotation = dir.x >= 0 ? ang : -ang; m.scale.x = Math.sign(dir.x || 1) * Math.abs(m.scale.x); } else m.quaternion.setFromUnitVectors(X, dir.normalize()); } prev.copy(a);
       this.fx.add({x: a.x, y: a.y, z: a.z, vx: rnd(-.5, .5), vy: rnd(0, 1), vz: rnd(-.5, .5), life: .9, size: .8, grow: 1.4, color: '#c9c9c9', g: -.2, a: .6});
       this.fx.add({x: a.x, y: a.y, z: a.z, life: .25, size: .9, grow: -2, color: '#ffd04a', color2: '#ff4010', g: 0});
     }, () => {
@@ -225,16 +230,16 @@ export const SCENE = {
   rocketBoost(pid, ms) {   // leader with a rocket: flames from the motor while boosting
     this.anim(ms, () => { const B = this.boats.get(pid); if (B) { this.fx.fire(B.x - BOAT_LEN / 2 - .4, .6, B.z, 2); } });
   },
-  banana(fromPid, toPid, blocked) {
+  mine(fromPid, toPid, blocked) {
     const A = this.boats.get(fromPid), B = this.boats.get(toPid); if (!A || !B) return Promise.resolve();
-    const m = makeBanana(); m.scale.setScalar(1.3); this.scene.add(m); const p0 = new THREE.Vector3(A.x, 1.4, A.z);
+    const pic = ART.img, m = pic ? new THREE.Sprite(new THREE.SpriteMaterial({map: tex('icon-mine'), transparent: true, fog: false})) : makeMine(); m.scale.setScalar(pic ? 2.2 : 1.3); this.scene.add(m); const p0 = new THREE.Vector3(A.x, 1.4, A.z);
     return new Promise(res => this.anim(950, k => {
       const p2 = new THREE.Vector3(B.x, .5, B.z); const a = p0.clone().lerp(p2, k); a.y += Math.sin(k * Math.PI) * (5 + Math.abs(p2.x - p0.x) * .06);
-      m.position.copy(a); m.rotation.set(k * 9, k * 4, k * 12);
+      m.position.copy(a); if (pic) m.material.rotation = k * 3; else m.rotation.set(k * 3, k * 2, k * 4);
     }, () => {
-      this.scene.remove(m);
+      this.scene.remove(m); if (pic) m.material.dispose();
       if (blocked) { this.fx.sparks(B.x, 1.4, B.z, 40, '#3de7ff', 8); this.shieldFlash(toPid); }
-      else { this.hitBoat(toPid, 3, false); this.fx.sparks(B.x, 1, B.z, 30, '#ffe14d', 6); }
+      else { this.hitBoat(toPid, 3, false); this.fx.sparks(B.x, 1.2, B.z, 70, '#ff9a2e', 10); this.fx.sparks(B.x, 1.2, B.z, 40, '#ffe14d', 7); this.fx.spray(B.x, .3, B.z, 40, 0, 1.6); }
       res();
     }));
   },

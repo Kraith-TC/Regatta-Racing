@@ -3,7 +3,7 @@
    lobby -> countdown -> question -> review -> question ... -> end
    Correct = boost (fastest correct = biggest boost), wrong = slow,
    no answer = cruise. Hard questions (or every N-th) carry an item box:
-   everyone who answers it correctly gets an item (shield / rocket / banana).
+   everyone who answers it correctly gets an item (shield / rocket / sea mine).
    ============================================================ */
 import {G, saveS, freshState, ranking, rankOf, freeLane, laneOrder} from './state.js';
 import {ITEMS, AVATARS, MAX_PLAYERS, BOAT_COLORS} from '../core/config.js';
@@ -227,14 +227,14 @@ export async function useItem(pid) {
   }
   if (!target) return;
   const tp = s.players[target], blocked = tp.shield >= 0;
-  AU.play(it === 'rocket' ? 'rocket' : 'banana'); UI.itemFx(it, p.name, tp.name, UI.color(p));
+  AU.play(it === 'rocket' ? 'rocket' : 'mine'); UI.itemFx(it, p.name, tp.name, UI.color(p));
   UI.feed(`${ITEMS[it].icon} ${p.name} → ${tp.name}`, UI.color(p));
-  await (it === 'rocket' ? SCENE.rocket(pid, target, blocked) : SCENE.banana(pid, target, blocked));
+  await (it === 'rocket' ? SCENE.rocket(pid, target, blocked) : SCENE.mine(pid, target, blocked));
   if (!s.players[target]) return;
   UI.impact(!blocked);
   if (blocked) { tp.shield = -1; SCENE.shield(target, false); AU.play('shield'); UI.banner(t('blocked'), 'blk'); }
   else {
-    const back = (it === 'rocket' ? P().rocketHit : P().bananaHit) / 100;
+    const back = (it === 'rocket' ? P().rocketHit : P().mineHit) / 100;
     tp.prog = Math.max(0, tp.prog - back); SCENE.moveTo(target, tp.prog, 'hit', 1000); AU.play('hit'); UI.banner(t('hit'), 'hit');
     sendTo(target, {t: 'hit', by: p.name, item: it});
   }

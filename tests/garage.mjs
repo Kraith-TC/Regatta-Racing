@@ -25,7 +25,7 @@ const opt = async (p, i) => p.locator('.gv-opt:not([disabled])').nth(i).click();
 await opt(a, 3);                       // type: sail
 await tab(a, 1); const taken = await a.locator('.gv-opt').first().evaluate(e => e.style.background); await opt(a, 0);
 await tab(a, 3); await opt(a, 2);      // bow dragon
-await tab(a, 6); await opt(a, 1);      // trail rainbow
+await tab(a, 7); await opt(a, 1);      // trail rainbow
 await a.waitForTimeout(500); await tab(a, 4); await a.screenshot({path: join(out, 'garage-phone-top.png')});
 await a.click('#gvDone');
 // bob picks Alice's colour: it must be refused/dimmed (unique)

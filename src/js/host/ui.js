@@ -11,6 +11,7 @@ import {AU} from '../core/audio.js';
 import {fbBase, fbHostName} from '../net/firebase-relay.js';
 import {LOCAL} from '../net/transport.js';
 import {SCENE} from '../scene/scene.js';
+import {artUrl} from '../scene/art.js';
 import * as E from './engine.js';
 import {kick} from './net.js';
 
@@ -175,9 +176,9 @@ export const UI = {
     const stand = $('#podium'); stand.innerHTML = '';
     [[1, 1], [0, 0], [2, 2]].forEach(([idx, k]) => {   // visual order: 2nd, 1st, 3rd
       const pid = r[idx], p = s.players[pid]; if (!p) return;
-      const medal = ['🥇', '🥈', '🥉'][idx];
+      const medal = ['🥇', '🥈', '🥉'][idx], mpic = artUrl(['trophy', 'medal-silver', 'medal-bronze'][idx]);
       const st = el('div', {class: 'stand r' + (idx + 1)},
-        el('div', {class: 'who'}, el('div', {class: 'medal', text: medal}), el('b', {class: 'nm', text: p.name}), el('small', {text: `✓ ${p.correct} ${t('correctN')}`})),
+        el('div', {class: 'who'}, el('div', {class: 'medal'}, mpic ? el('img', {src: mpic, alt: medal}) : medal), el('b', {class: 'nm', text: p.name}), el('small', {text: `✓ ${p.correct} ${t('correctN')}`})),
         el('div', {class: 'blk'}, el('span', {text: idx + 1})));
       st.style.setProperty('--c', this.color(p)); stand.append(st); void k;
     });

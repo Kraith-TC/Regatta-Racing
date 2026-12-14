@@ -104,7 +104,7 @@ function tabItems(p) {
   p.append(fld(t('itemEvery'), '', sl('itemEvery', 0, 10, 1, '')));
   for (const k of Object.keys(ITEMS)) p.append(fld(`${ITEMS[k].icon} ${t(k)}`, t(k + 'D'), slider(() => P().itemW[k], v => P().itemW[k] = v, 0, 100, 5, '')));
   p.append(fld(`${ITEMS.rocket.icon} ${t('rocketHit')}`, '', sl('rocketHit', 10, 200, 10, '%')),
-    fld(`${ITEMS.banana.icon} ${t('bananaHit')}`, '', sl('bananaHit', 10, 200, 10, '%')),
+    fld(`${ITEMS.mine.icon} ${t('mineHit')}`, '', sl('mineHit', 10, 200, 10, '%')),
     fld(`${ITEMS.shield.icon} ${t('shieldQs')}`, '', sl('shieldQs', 1, 10, 1, '')));
 }
 function tabLook(p) {

@@ -17,14 +17,14 @@ export const FACE_Q = (() => {
 
 /** per hull type: picture, width in world units, bow socket + stern socket (fractions of the picture, y from top) */
 const TYPE = {
-  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48]},
-  cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62]},
-  jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72]},
-  sail: {img: 'boat-sail', w: 4.2, bow: [.92, .8], stern: [.07, .9]},
-  duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82]},
+  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48], head: [.47, .17, .17]},
+  cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62], head: [.45, .18, .1]},
+  jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72], head: [.49, .1, .19]},
+  sail: {img: 'boat-sail', w: 4.2, bow: [.92, .8], stern: [.07, .9], head: [.24, .84, .08]},
+  duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82], head: [.31, .33, .2]},
 };
-const BOW = {shark: 'bow-shark', dragon: 'bow-dragon'}, BACK = {twin: 'back-twin'};
-export const SPRITE_PARTS = {bow: ['plain', 'shark', 'dragon'], back: ['motor', 'twin']};   // what exists as pictures
+const BOW = {shark: 'bow-shark', dragon: 'bow-dragon'}, BACK = {twin: 'back-twin', fan: 'back-fan'}, HAT = {helmet: 'hat-helmet', cap: 'hat-cap', pirate: 'hat-pirate', crown: 'hat-crown'};
+export const SPRITE_PARTS = {bow: ['plain', 'shark', 'dragon'], back: ['motor', 'twin', 'fan'], hat: ['helmet', 'cap', 'pirate', 'crown']};   // what exists as pictures
 
 const hex = h => { const c = new THREE.Color(h); const o = {r: 0, g: 0, b: 0}; c.getRGB(o, THREE.SRGBColorSpace); return new THREE.Vector3(o.r, o.g, o.b); };
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
@@ -63,11 +63,23 @@ export function makeSpriteBoat(cfg) {
   const parts = [];
   if (BOW[cfg.bow]) { const [bx, by] = at(T.bow), s = Math.min(W * .3, 1.7), [w, h] = size(BOW[cfg.bow]); parts.push(mk(BOW[cfg.bow], s, s * h / w, bx - s * .35, by - s * .5 * h / w, .02)); }
   if (BACK[cfg.back]) { const [sx, sy] = at(T.stern), s = Math.min(W * .3, 1.5), [w, h] = size(BACK[cfg.back]); parts.push(mk(BACK[cfg.back], s, s * h / w, sx - s * .1, sy - s * h / w * .7, .02)); }
-  // flag on a short pole at the stern
-  const flag = flagMesh(cfg.flag, cfg.c2); const fx = at(T.stern)[0] + .1, fy = H * .62;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.3, 6), new THREE.MeshBasicMaterial({color: '#cfd6df'})); pole.position.set(fx, fy + .65, .03);
-  flag.position.set(fx, fy + 1.05, .03); flag.scale.setScalar(1.1); face.add(pole, flag);
-  const fp = flag.geometry.attributes.position, base = fp.array.slice();
+  // hat over the driver's head (covers the helmet / cap that is drawn on the boat)
+  if (HAT[cfg.hat] && T.head) {
+    const [hu, hv, hw] = T.head, [w, h] = size(HAT[cfg.hat]), s = W * hw * 1.25, [hx, hy] = at([hu, hv]);
+    parts.push(mk(HAT[cfg.hat], s, s * h / w, hx, hy - s * h / w * .35, .05));
+  }
+  // flag on a short pole at the stern: a picture when we have it, else the waving cloth
+  const fx = at(T.stern)[0] + .1, fy = H * .62, FLAGPIC = 'flag-' + cfg.flag;
+  let flag, fp = {count: 0, array: []}, base = [], flagPic = null;
+  if (size(FLAGPIC)[0] > 1) {
+    const [w, h] = size(FLAGPIC), fh = 1.9; flagPic = tinted(FLAGPIC, {c1: cfg.c2, c2: cfg.c2}, dim); mats.push(flagPic);
+    flag = new THREE.Mesh(quad, flagPic); flag.scale.set(fh * w / h, fh, 1); flag.position.set(fx, fy, .03); face.add(flag);
+  } else {
+    flag = flagMesh(cfg.flag, cfg.c2);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.3, 6), new THREE.MeshBasicMaterial({color: '#cfd6df'})); pole.position.set(fx, fy + .65, .03);
+    flag.position.set(fx, fy + 1.05, .03); flag.scale.setScalar(1.1); face.add(pole, flag);
+    fp = flag.geometry.attributes.position; base = fp.array.slice();
+  }
   let boostOn = false;
   const boostTex = T.img === 'boat-speed' ? tex('boat-boost', {raw: true}) : null, normalTex = hull.material.uniforms.uMap.value;
   return {
@@ -75,6 +87,7 @@ export function makeSpriteBoat(cfg) {
     wave(t, speed, boostAt = 5.5) {
       for (let i = 0; i < fp.count; i++) { const x = base[i * 3]; fp.array[i * 3 + 2] = Math.sin(t * (6 + speed * 2) + x * 7) * .08 * x * (1 + speed * .3); }
       fp.needsUpdate = true;
+      if (flagPic) { flag.visible = flagPic.uniforms.uMap.value.userData.ready; flag.rotation.z = Math.sin(t * (4 + speed)) * .05; }
       hull.visible = normalTex.userData.ready;
       for (const p of parts) p.visible = p.material.uniforms.uMap.value.userData.ready;
       // speedboat: the picture with the big splash while it is going fast
