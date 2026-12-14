@@ -32,6 +32,7 @@ const THEMES = {
 const SW = {dx: .48, dz: .88, k: .075, w: .85};   // wave-set direction, wave number, speed
 const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const rnd = (a, b) => a + Math.random() * (b - a);
+const EDGE_START = 9, EDGE_FINISH = 14;   // sea kept visible before the start gate / after the finish line
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 const hue = h => { const f = n => { const k = (n + h * 12) % 12; return .35 + .65 * (.5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
@@ -286,11 +287,17 @@ export const SCENE = {
       this.moveTo(pid, target, i === 0 ? 'boostFast' : 'boost', baseMs + i * stepMs);
     });
   },
-  /* teacher view: auto = frame the pack; manual = zoom in/out and slide along the track */
-  view: {manual: false, zoom: 1, x: 0},
-  viewBy(dz, dx) {
-    const v = this.view; if (!v.manual) { v.manual = true; v.x = this.camT.x; v.zoom = 1; }
-    v.zoom = clamp(v.zoom * (dz || 1), .5, 8); v.x += (dx || 0) * (this.camD / v.zoom) * .05;
+  /* teacher view: auto = frame the pack; manual = zoom in/out and slide along the track (never past the start / finish margins) */
+  view: {manual: false, zoom: 1, x: 0}, dragging: false, halfX: 30, wpp: .05,
+  viewManual() { const v = this.view; if (!v.manual) { v.manual = true; v.x = this.camT.x; v.zoom = 1; } return v; },
+  /** buttons: dz = zoom factor, dx = slide in 0.4-screen steps */
+  viewBy(dz, dx) { const v = this.viewManual(); v.zoom = clamp(v.zoom * (dz || 1), .2, 8); v.x += (dx || 0) * this.halfX * .4; },
+  /** drag: move the map by dxPx screen pixels (the picture follows the finger / mouse 1:1) */
+  panPx(dxPx) { const v = this.viewManual(); v.x -= dxPx * this.wpp; },
+  /** wheel / pinch: zoom by factor f keeping the spot under the cursor fixed; nx = cursor offset from the centre of the picture, -1..1 */
+  zoomAt(f, nx = 0) {
+    const v = this.viewManual(), z0 = v.zoom, z1 = clamp(z0 * f, this.zMin || .2, 8), r = z1 / z0;
+    v.zoom = z1; v.x += nx * this.halfX * (1 - 1 / r);
   },
   viewAuto() { this.view.manual = false; this.view.zoom = 1; },
   clearFocus() { this.focus = null; this.focusSpan = 0; clearInterval(this.celT); },
@@ -390,10 +397,20 @@ export const SCENE = {
     const vfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.h / H);
     const dW = span / 2 / Math.tan(hfFree / 2), dD = depth * Math.sin(ELEV) * .62 / Math.tan(vfFree / 2);
     const lo = fb && this.focusSpan ? 11 : 26; let want = clamp(Math.max(dW, dD, lo), lo, 420);
-    const vw = this.view;
-    if (vw.manual && !fb) { want = clamp(want / vw.zoom, 8, 420); cx = vw.x; }
-    const k = Math.min(1, dt * 1.8);
+    const vw = this.view, tanH = Math.tan(hfFree / 2), rx = 1 / Math.hypot(1, CAM_DIR.x / CAM_DIR.z);   // rx: screen-right is not exactly world x
+    if (!fb) {
+      // the picture never shows more sea than a short margin before the start gate and after the finish line
+      const x0 = -4 - EDGE_START, x1 = this.finishX + EDGE_FINISH, maxD = Math.max(lo, (x1 - x0) * rx / 2 / tanH * 1.25);   // 1.25: the far end looks smaller (perspective)
+      this.zMin = want / maxD;
+      if (vw.manual) { vw.zoom = clamp(vw.zoom, this.zMin, 8); want = clamp(want / vw.zoom, 8, 1100); cx = vw.x; }
+      const hx = want * tanH / rx, a = x0 + hx, b = x1 - hx;
+      cx = a > b ? (x0 + x1) / 2 : clamp(cx, a, b);
+      if (vw.manual) vw.x = cx;
+    }
+    const k = Math.min(1, dt * (this.dragging ? 22 : vw.manual && !fb ? 8 : 1.8));
     this.camD += (want - this.camD) * k;
+    if (this.scene.fog) { this.scene.fog.near = Math.max(260, this.camD * 1.1); this.scene.fog.far = this.scene.fog.near + 1140; }   // zoomed far out: keep the boats clear
+    this.halfX = want * tanH / rx; this.wpp = this.camD * tanH / rx * 2 / fr.w;   // world x per screen pixel right now
     this.camT.x += (cx - this.camT.x) * k; this.camT.z += ((fb ? fb.z : 0) - this.camT.z) * k;
     const dir = CAM_DIR;
     cam.position.copy(this.camT).addScaledVector(dir, this.camD);

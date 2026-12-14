@@ -20,7 +20,7 @@ const TYPE = {
   speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48], head: [.45, .10, .20], headBoost: [.51, .165, .15], flag: [.30, .42]},
   cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62], head: [.47, .115, .095], flag: [.27, .52]},
   jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72], head: [.51, .10, .18], flag: [.30, .62]},
-  sail: {img: 'boat-sail', w: 4.2, bow: [.66, .93], stern: [.07, .95], head: [.23, .815, .07], flag: [.10, .95]},
+  sail: {img: 'boat-sail', w: 6.6, bow: [.66, .93], stern: [.07, .95], head: [.23, .815, .07], flag: [.10, .95]},
   duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82], head: [.31, .345, .17], flag: [.12, .60]},
 };
 const BOW = {shark: 'bow-shark', dragon: 'bow-dragon'}, BACK = {twin: 'back-twin', fan: 'back-fan'}, HAT = {helmet: 'hat-helmet', cap: 'hat-cap', pirate: 'hat-pirate', crown: 'hat-crown'};

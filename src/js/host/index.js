@@ -64,11 +64,31 @@ function viewCmd(z) {
   else if (z === 'l') SCENE.viewBy(1, -1); else if (z === 'r') SCENE.viewBy(1, 1); else SCENE.viewAuto();
 }
 function initView(stage) {
-  stage.addEventListener('wheel', e => { e.preventDefault(); viewCmd(e.deltaY < 0 ? 'in' : 'out'); }, {passive: false});
-  let drag = null;
-  stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = e.clientX; });
-  addEventListener('pointerup', () => { drag = null; });
-  addEventListener('pointermove', e => { if (drag == null || !SCENE.ok) return; const dx = e.clientX - drag; drag = e.clientX; SCENE.viewBy(1, -dx / 10); });
+  const frame = () => { const r = stage.getBoundingClientRect(); return {cx: r.left + r.width / 2, hw: Math.max(50, r.width) / 2}; };
+  stage.style.touchAction = 'none';
+  stage.addEventListener('wheel', e => {   // smooth: zoom by how far the wheel / touchpad moved, around the cursor
+    e.preventDefault(); if (!SCENE.ok) return;
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, f = frame();
+    SCENE.zoomAt(Math.exp(-Math.max(-120, Math.min(120, dy)) * .0022), (e.clientX - f.cx) / f.hw);
+  }, {passive: false});
+  const ptr = new Map(); let pinch = 0;
+  const gap = () => { const [a, b] = [...ptr.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    ptr.set(e.pointerId, {x: e.clientX, y: e.clientY}); try { stage.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    SCENE.dragging = true; pinch = ptr.size === 2 ? gap() : 0;
+  });
+  const up = e => { if (!ptr.delete(e.pointerId)) return; pinch = 0; if (!ptr.size) SCENE.dragging = false; };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('pointermove', e => {
+    const p = ptr.get(e.pointerId); if (!p || !SCENE.ok) return;
+    const dx = e.clientX - p.x; p.x = e.clientX; p.y = e.clientY;
+    if (ptr.size === 2) {   // pinch: zoom around the middle of the two fingers
+      const [a, b] = [...ptr.values()], d = gap(), f = frame();
+      if (pinch > 0 && d > 0) SCENE.zoomAt(d / pinch, ((a.x + b.x) / 2 - f.cx) / f.hw);
+      pinch = d;
+    } else if (dx) SCENE.panPx(dx);
+  });
   stage.addEventListener('dblclick', () => viewCmd('auto'));
   $$('#zoomB [data-z]').forEach(b => b.onclick = () => viewCmd(b.dataset.z));
 }
