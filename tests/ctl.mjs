@@ -13,7 +13,7 @@ const browser = await chromium.launch({args: ['--use-gl=swiftshader', '--enable-
 const ctx = await browser.newContext({viewport: {width: 1280, height: 720}});
 let ok = false;
 try {
-  await ctx.addInitScript(() => { if (!localStorage.getItem('answerregatta_prefs')) localStorage.setItem('answerregatta_prefs', JSON.stringify({howtoSeen: true, ambient: false, qTime: 30})); });
+  await ctx.addInitScript(() => { if (!localStorage.getItem('answerregatta_prefs')) localStorage.setItem('answerregatta_prefs', JSON.stringify({howtoSeen: true, ambient: false, qTime: 120})); });
   const tv = await ctx.newPage(); await tv.goto(base + '?tv=1&net=local'); await tv.waitForFunction(() => window.__AR);
   assert.equal(await tv.isVisible('#bMain'), false, 'teacher buttons must be hidden on the TV tab');
   const ctl = await ctx.newPage(); await ctl.goto(base + '?ctl=1&net=local');
