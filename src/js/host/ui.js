@@ -32,7 +32,9 @@ export function phoneLink() {
   return u;
 }
 export function computeK() {
-  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  // Floor at 0.7: when the window is small (or the browser is zoomed in) the UI stops shrinking and the page scrolls instead,
+  // so browser zoom really enlarges buttons and text and nothing becomes unreachable.
+  const k = Math.max(0.7, Math.min(innerWidth / 1920, innerHeight / 1080));
   document.documentElement.style.setProperty('--k', k.toFixed(4));
 }
 const crowd = () => { const n = G.S ? Object.keys(G.S.players).length : 0; return n > 10 ? .78 : n > 6 ? .9 : 1; };
