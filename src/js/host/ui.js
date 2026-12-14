@@ -14,6 +14,7 @@ import {SCENE} from '../scene/scene.js';
 import {artUrl} from '../scene/art.js';
 import * as E from './engine.js';
 import {kick} from './net.js';
+import {playerCard} from './pcard.js';
 
 const S = () => G.S, P = () => G.P;
 const NET_LABEL = {online: 'online', connecting: 'connecting', error: 'offline'};
@@ -104,9 +105,12 @@ export const UI = {
     $('#bNoBots').classList.toggle('hide', !Object.values(S().players).some(p => p.bot));
     const list = laneOrder();
     $('#lbPh').textContent = `${t('players')}: ${list.length}/15`;
-    const box = $('#lbList'); box.innerHTML = '';
+    const box = $('#lbList');
+    const sig = list.map(([id, p]) => [id, p.name, p.online, p.bot, p.boat && p.boat.type, this.color(p)].join('~')).join('|') + getLang();
+    if (box.querySelector('input') || this._lbSig === sig) return;   // keep the cards still while somebody renames or a click is landing
+    this._lbSig = sig; box.innerHTML = '';
     if (!list.length) box.append(el('div', {class: 'info', text: t('noPlayers')}));
-    for (const [, p] of list) { const c = el('span', {class: 'pchip' + (p.online || p.bot ? '' : ' off')}, el('i'), p.name); c.style.setProperty('--c', this.color(p)); box.append(c); }
+    for (const [id] of list) box.append(this.card(id, 0, false));
   },
   renderQuestion() {
     const s = S(), q = E.curQ(); if (!q) return;
@@ -203,23 +207,23 @@ export const UI = {
   openPlayers() { $('#players').classList.remove('hide'); this.renderPlayers(); },
   renderPlayers() {
     const s = S(), body = $('#plBody'); $('#plTitle').textContent = '👥 ' + t('fix');
-    if (body.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // don't rebuild while typing
-    body.innerHTML = '';
-    const tools = el('div', {class: 'row'},
+    const ids = s.phase === 'lobby' ? laneOrder().map(([id]) => id) : ranking();
+    const sig = [s.phase, getLang(), ids.map(id => { const p = s.players[id]; return [id, p.name, p.online, p.bot, p.correct, p.item, p.prog.toFixed(1)].join('~'); }).join('|')].join('#');
+    if (body.querySelector('input') || this._plSig === sig) return;   // nothing changed (or somebody is typing): keep the buttons still so clicks land
+    this._plSig = sig; body.innerHTML = '';
+    body.append(el('div', {class: 'row'},
       el('button', {class: 'btn', text: '🤖 ' + t('addBots'), onclick: () => E.addBots(2)}),
       el('button', {class: 'btn', text: t('clearBots'), onclick: () => E.clearBots()}),
-      el('button', {class: 'btn', text: t('kickOff'), onclick: () => E.kickOffline()}));
-    body.append(tools);
-    for (const pid of ranking()) {
-      const p = s.players[pid];
-      const name = el('input', {value: p.name, maxlength: 16}); name.onchange = () => { p.name = name.value.trim().slice(0, 16) || p.name; E.syncScene(); this.renderAll(); };
-      const row = el('div', {class: 'plr'}, el('span', {text: p.online || p.bot ? '🟢' : '⚪'}), name,
-        el('div', {class: 'row'},
-          el('button', {class: 'btn', text: '⏪', title: '-1', onclick: () => E.nudge(pid, -1)}),
-          el('button', {class: 'btn', text: '⏩', title: '+1', onclick: () => E.nudge(pid, 1)}),
-          el('button', {class: 'btn warn', text: '✕', onclick: () => kick(pid)})));
-      row.style.setProperty('--c', this.color(p)); body.append(row);
-    }
+      el('button', {class: 'btn', text: t('kickOff'), onclick: () => E.kickOffline()})));
+    if (!ids.length) body.append(el('div', {class: 'info', text: t('noPlayersT')}));
+    const grid = el('div', {class: 'pgrid'}); body.append(grid);
+    ids.forEach((pid, i) => grid.append(this.card(pid, s.phase === 'lobby' ? 0 : i + 1, s.phase !== 'lobby')));
+  },
+  /** one player card wired to the engine */
+  card(pid, rank, nudge) {
+    const p = S().players[pid];
+    return playerCard({pid, name: p.name, color: this.color(p), type: p.boat && p.boat.type, online: p.online, bot: p.bot, correct: nudge ? p.correct : null, item: p.item, rank,
+      onRename: v => E.renamePlayer(pid, v), onKick: () => kick(pid), onNudge: nudge ? d => E.nudge(pid, d) : null});
   },
   /** timer bar + clock, every frame */
   timerLoop() {

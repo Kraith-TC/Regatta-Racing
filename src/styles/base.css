@@ -73,3 +73,19 @@ textarea.bank { width: 100%; min-height: 40vh; padding: .7em; border-radius: .5e
 
 .sgrp { border: 1px solid #ffffff22; border-radius: .8em; padding: .2em 1em .6em; background: #ffffff08; }
 .sgrp h3 { margin: .6em 0 .2em; font-size: 1.15em; color: #ffd23a; }
+
+/* player cards (lobby, players window, teacher screen) */
+.pgrid, #lbList { display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); gap: .5em; align-content: start; }
+.pcard { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6em; padding: .4em .6em; border-radius: .8em; background: #000b; border: .15em solid var(--c); border-left-width: .5em; min-width: 0; animation: popin .3s; }
+.pcard.off { opacity: .6; border-style: dashed; }
+.pcard .pav { width: 2.2em; height: 2.2em; border-radius: 50%; display: grid; place-items: center; background: var(--c); box-shadow: inset 0 -.15em 0 #0005; font-size: 1.1em; }
+.pcard .pmid { display: flex; flex-direction: column; min-width: 0; }
+.pcard .pn { font-size: 1.15em; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard .pn:hover { text-decoration: underline dotted; }
+.pcard small { color: #ffe9a8; font-weight: 700; }
+.pcard .pin { font: inherit; font-weight: 800; width: 100%; background: #fff; color: #111; border: 0; border-radius: .4em; padding: .1em .3em; }
+.pcard .ptools { display: flex; gap: .25em; }
+.pcard .ptools .btn { min-height: 2.1em; min-width: 2.4em; padding: 0 .4em; font-size: .85em; }
+.pcard .pk.armed { background: #e33; color: #fff; min-width: 4em; }
+body.tv .pcard .ptools { display: none; }
+body.tv .pcard .pn { cursor: default; pointer-events: none; }

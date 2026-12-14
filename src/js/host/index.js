@@ -26,7 +26,7 @@ export function applyPrefs(what = 'all') {
   UI._qKey = null; if (SCENE.ok) E.syncScene(); UI.renderAll();
 }
 const BTN = {
-  bMain: () => { if (G.S.phase === 'end') { if (E.skipFinale()) return; if ($('#winner').classList.contains('hide')) UI.showWinner(); else UI.hideWinner(); } else E.mainAction(); },
+  bMain: () => { if (G.S.phase === 'end') { if (E.skipFinale()) return; if ($('#winner').classList.contains('hide')) UI.showWinner(); else E.newGame(); } else E.mainAction(); },
   bPause: () => E.togglePause(),
   bUndo: () => E.undo(),
   bPlayers: () => UI.openPlayers(),
@@ -55,7 +55,7 @@ function snap() {
   const aOf = pid => { const a = s.ans[pid]; if (!a) return null; return {ok: a.ok, t: +(a.t / 1000).toFixed(1), c: q && !q.typed ? 'ABCD'[perm.indexOf(a.c)] || '?' : String(a.c)}; };
   return {t: 'snap', phase: s.phase, qi: s.qi, total: s.order.length, paused: s.paused, room: G.P.room, net: G.NET.status, link: phoneLink(),
     q: q ? q.q : '', ans: q ? (q.typed ? q.answers.join(' / ') : q.opts[0]) : '', hard: s.hard, nAns: Object.keys(s.ans).length, nOn: E.onlineIds().length, undo: G.undo.length,
-    players: Object.entries(s.players).map(([pid, p]) => ({pid, name: p.name, color: UI.color(p), prog: +p.prog.toFixed(2), online: p.online || p.bot, bot: p.bot, item: p.item, correct: p.correct, a: aOf(pid)})), opts, autoNext: !!G.P.autoNext,
+    players: Object.entries(s.players).map(([pid, p]) => ({pid, name: p.name, color: UI.color(p), prog: +p.prog.toFixed(2), online: p.online || p.bot, bot: p.bot, item: p.item, correct: p.correct, lane: p.lane, type: p.boat && p.boat.type, a: aOf(pid)})), finale: !!s.finale, opts, autoNext: !!G.P.autoNext,
     F: s.F, bank: G.BANK.length};
 }
 function viewCmd(z) {
@@ -84,7 +84,7 @@ function initTvLink() {
       if (c === 'main') BTN.bMain(); else if (c === 'pause') E.togglePause(); else if (c === 'undo') E.undo();
       else if (c === 'new') E.newGame(); else if (c === 'end') E.endGame(); else if (c === 'bots') E.addBots(2); else if (c === 'nobots') E.clearBots();
       else if (c === 'nudge') E.nudge(m.pid, m.d); else if (c === 'kick') kick(m.pid); else if (c === 'kickoff') E.kickOffline();
-      else if (c === 'auto') { G.P.autoNext = !G.P.autoNext; saveP(); } else if (c === 'view') viewCmd(m.z); else if (c === 'clearPlayers') E.clearPlayers(); else if (c === 'full') toggleFull();
+      else if (c === 'auto') { G.P.autoNext = !G.P.autoNext; saveP(); } else if (c === 'rename') E.renamePlayer(m.pid, m.name); else if (c === 'view') viewCmd(m.z); else if (c === 'clearPlayers') E.clearPlayers(); else if (c === 'full') toggleFull();
       CHN.postMessage(snap());
     }
   };

@@ -7,6 +7,7 @@ import {$, $$, el} from '../core/util.js';
 import {t, setLang, getLang} from '../core/i18n.js';
 import {ITEMS} from '../core/config.js';
 import {computeK, applySizes} from './ui.js';
+import {playerCard} from './pcard.js';
 import {openSettings, setSettingsHooks, buildSettings} from './settings.js';
 import {saveP} from './state.js';
 import {openTvWindow} from './twoscreen.js';
@@ -25,7 +26,7 @@ function render() {
   $('#ctOpen').textContent = '📺 ' + t('openTv'); $('#ctLang').textContent = getLang() === 'en' ? 'VI' : 'EN';
   const btns = ['#ctMain', '#ctPause', '#ctUndo', '#ctNew', '#ctEnd', '#ctBots']; btns.forEach(b => $(b).disabled = !live);
   if (!s) return;
-  $('#ctMain').textContent = {lobby: '▶ ' + t('start'), countdown: '…', question: '⏭ ' + t('skip'), review: s.qi + 1 >= s.total ? '🏁 ' + t('end') : '▶ ' + t('next'), end: '🏆 ' + t('winner')}[s.phase] || '▶';
+  $('#ctMain').textContent = {lobby: '▶ ' + t('start'), countdown: '…', question: '⏭ ' + t('skip'), review: s.qi + 1 >= s.total ? '🏁 ' + t('end') : '▶ ' + t('next'), end: s.finale ? '⏭ ' + t('skipFin') : '🔁 ' + t('nextRound')}[s.phase] || '▶';
   $('#ctPause').textContent = s.paused ? '▶ ' + t('resume') : '⏸ ' + t('pause'); $('#ctPause').disabled = !live || s.phase !== 'question';
   $('#ctUndo').disabled = !live || !s.undo; $('#ctBots').textContent = '🤖 ' + t('addBots');
   $('#ctQn').textContent = s.qi >= 0 && s.phase !== 'lobby' ? `${t('q')} ${s.qi + 1} ${t('of')} ${s.total}${s.hard ? ' · 🎁 ' + t('hard') : ''}` : `${t('room')} ${s.room} · ${s.link}`;
@@ -35,14 +36,18 @@ function render() {
   const ob = $('#ctOpts'); ob.innerHTML = '';
   (s.opts || []).forEach(o => ob.append(el('div', {class: 'opt' + (o.ok ? ' ok' : '')}, el('b', {text: o.L}), el('span', {text: o.text}), el('em', {text: o.n}))));
   $('#ctAuto').textContent = (s.autoNext ? '🔁 ✓ ' : '🔁 ') + t('autoNext');
-  const box = $('#ctPl'); if (box.contains(document.activeElement)) return;
-  box.innerHTML = '';
-  [...s.players].sort((a, b) => b.prog - a.prog).forEach((p, i) => {
-    const row = el('div', {class: 'plr'}, el('span', {class: 'num', text: i + 1}), el('b', {text: `${p.online ? '' : '⚪ '}${p.name} ${p.item ? ITEMS[p.item].icon : ''} · ✓${p.correct}`}),
-      el('span', {class: 'ans ' + (p.a ? (p.a.ok ? 'y' : 'n') : ''), text: p.a ? `${p.a.ok ? '✓' : '✗'} ${p.a.c} · ${p.a.t}s` : (s.phase === 'question' ? '…' : '')}),
-      el('div', {class: 'row'}, el('button', {class: 'btn', text: '⏪', onclick: () => cmd('nudge', {pid: p.pid, d: -1})}), el('button', {class: 'btn', text: '⏩', onclick: () => cmd('nudge', {pid: p.pid, d: 1})}),
-        el('button', {class: 'btn warn', text: '✕', onclick: () => cmd('kick', {pid: p.pid})})));
-    row.style.setProperty('--c', p.color); box.append(row);
+  const box = $('#ctPl'); if (box.querySelector('input')) return;   // somebody is renaming
+  const sig = [getLang(), s.phase, s.players.map(p => [p.pid, p.name, p.online, p.bot, p.item, p.correct, p.prog, p.type, p.color, p.a ? p.a.c + p.a.t : ''].join('~')).join('|')].join('#');
+  if (box.dataset.sig === sig) return;   // unchanged: do not rebuild, so a click is never lost
+  box.dataset.sig = sig; box.innerHTML = '';
+  if (!s.players.length) box.append(el('div', {class: 'info', text: t('noPlayersT')}));
+  const inGame = s.phase !== 'lobby';
+  [...s.players].sort((a, b) => inGame ? b.prog - a.prog : a.lane - b.lane).forEach((p, i) => {
+    const c = playerCard({pid: p.pid, name: p.name, color: p.color, type: p.type, online: p.online, bot: p.bot, correct: inGame ? p.correct : null, item: p.item, rank: inGame ? i + 1 : 0,
+      onRename: v => cmd('rename', {pid: p.pid, name: v}), onKick: () => cmd('kick', {pid: p.pid}), onNudge: inGame ? d => cmd('nudge', {pid: p.pid, d}) : null});
+    if (p.a) c.querySelector('.pmid').append(el('span', {class: 'ans ' + (p.a.ok ? 'y' : 'n'), text: `${p.a.ok ? '✓' : '✗'} ${p.a.c} · ${p.a.t}s`}));
+    else if (s.phase === 'question') c.querySelector('.pmid').append(el('span', {class: 'ans', text: '…'}));
+    box.append(c);
   });
 }
 export function initCtl() {

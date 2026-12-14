@@ -55,6 +55,11 @@ export function removePlayer(pid) {
   delete S().players[pid]; delete S().ans[pid];
   syncScene(); UI.renderAll(); saveS(); checkAllAnswered();
 }
+export function renamePlayer(pid, name) {
+  const p = S().players[pid], nm = String(name || '').replace(/[<>]/g, '').trim().slice(0, 16); if (!p || !nm) return;
+  p.name = nm; sendTo(pid, {t: 'welcome', pid, sid: S().sid, ...meFor(pid), phase: S().phase});
+  syncScene(); UI.renderAll(); saveS();
+}
 export function addBots(n = 2) {
   for (let i = 0; i < n; i++) { const id = 'bot_' + mkCode(6), k = Object.values(S().players).filter(p => p.bot).length + 1; if (!addPlayer(id, 'Bot ' + k, true)) break; }
   AU.play('join'); UI.renderAll(); saveS();
@@ -259,7 +264,9 @@ function scheduleBots() {
 let finT = [];
 /** the grand finale: every boat sails home in order, zoom on the winner with fireworks, then the podium */
 export function endGame() {
-  const s = S(); clearTimeout(s._autoT); s.gen++; finT.forEach(clearTimeout); finT = [];
+  const s = S(); if (s.phase === 'lobby' && s.qi < 0) return;
+  if (s.phase === 'end') { newGame(); return; }   // End pressed again after the race: back to the waiting room for the next round
+  clearTimeout(s._autoT); s.gen++; finT.forEach(clearTimeout); finT = [];
   if (!Object.keys(s.players).length) { s.phase = 'lobby'; UI.renderAll(); return; }
   s.phase = 'end'; const r = ranking(); s.winner = r[0]; const g = s.gen;
   SCENE.itemBox(false); UI.hardGlow(false);
