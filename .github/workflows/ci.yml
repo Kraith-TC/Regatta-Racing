@@ -1,10 +1,23 @@
+# Fast check on every pull request: unit tests + build (about 1 minute).
+# The heavy browser tests (npm test: e2e, ctl, garage, ...) run only by hand:
+#   GitHub -> Actions -> CI -> "Run workflow".  They also run locally with `npm test`.
+# Pushes to main are built and deployed by deploy.yml.
 name: CI
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 jobs:
-  test:
+  quick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run build
+  full:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
