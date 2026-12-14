@@ -21,7 +21,7 @@ let bad = 0;
 for (const c of cases) {
   const ctx = await browser.newContext({viewport: {width: c.w, height: c.h}}), pg = await ctx.newPage();
   pg.on('pageerror', e => { bad++; console.log(c.name, 'ERR', e.message); });
-  await pg.addInitScript(p => localStorage.setItem('answerregatta_prefs', JSON.stringify({howtoSeen: true, qTime: 30, anim: 1, maxQ: 10, ambient: false, itemEvery: 1, ...p})), c.prefs);
+  await pg.addInitScript(p => localStorage.setItem('answerregatta_prefs', JSON.stringify({howtoSeen: true, qTime: 30, moveSec: 1, maxQ: 10, ambient: false, itemEvery: 1, ...p})), c.prefs);
   await pg.goto(base); await pg.waitForFunction(() => window.__AR);
   await pg.evaluate(n => { const E = window.__AR.E; for (let i = 0; i < n; i++) E.addPlayer('p' + i, ['Anh', 'Bao', 'Chi', 'Dung', 'Giang', 'Hoa', 'Khanh', 'Linh', 'Mai', 'Nam', 'Oanh', 'Phuc', 'Quan', 'Son', 'Thao Nguyen'][i]); window.__AR.UI.renderAll(); }, c.n);
   await pg.waitForTimeout(1500); await pg.screenshot({path: join(out, `visual-${c.name}-lobby.png`)});

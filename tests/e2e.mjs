@@ -28,7 +28,7 @@ try {
   // short race: 3 questions, quick timers, no shuffle, an item box on every 2nd question
   await host.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('answerregatta_prefs', JSON.stringify({howtoSeen: true, qTime: 6, anim: 1, maxQ: 4, shuffleQ: false, itemEvery: 2, room: 'TEST1', ambient: false}));
+    localStorage.setItem('answerregatta_prefs', JSON.stringify({howtoSeen: true, qTime: 6, moveSec: 1, maxQ: 4, shuffleQ: false, itemEvery: 2, room: 'TEST1', ambient: false}));
   });
   await host.goto(base + '?net=local');
   await host.waitForFunction(() => window.__AR && document.querySelector('#net').textContent.includes('TEST1'));
@@ -71,7 +71,9 @@ try {
     if (st.hard) {   // Lan answered the item question right -> has an item -> uses it from the phone
       assert.ok(st.lan.item, 'Lan should get an item');
       await phones[0].waitForSelector('#phItem:not(.none)');
-      await wait(1300); await phones[0].click('#phItem', {force: true}); await wait(1600); await shot(host, 'tv-item');
+      await phones[0].waitForSelector('#phChoice:not(.hide)', {timeout: 8000});   // the "use it or keep it?" card
+      if (SHOTS) await phones[0].screenshot({path: join(shotDir, 'phone-item-choice.png')});
+      await phones[0].click('#pcUse'); await wait(1600); await shot(host, 'tv-item');
       assert.equal(await host.evaluate(() => Object.values(window.__AR.G.S.players).find(p => p.name === 'Lan').item), null);
     }
     await wait(1300);

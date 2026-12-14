@@ -173,7 +173,7 @@ export function resolve() {
   s.phase = 'review'; s.gen++; s.paused = false;
   const q = curQ(), ids = activeIds();
   const right = ids.filter(id => s.ans[id] && s.ans[id].ok).sort((a, b) => s.ans[a].t - s.ans[b].t);
-  const n = right.length, fb = P().fastBonus / 100, ms = P().anim * 1000, gained = [];
+  const n = right.length, fb = P().fastBonus / 100, ms = P().moveSec * 1000, gained = [];
   for (const id of ids) {
     const p = s.players[id], a = s.ans[id]; let d, kind;
     if (a && a.ok) { const i = right.indexOf(id), f = n > 1 ? 1 - i / (n - 1) : 1; d = 1 + fb * f; kind = i === 0 ? 'boostFast' : 'boost'; p.correct++; }

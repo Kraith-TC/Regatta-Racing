@@ -14,7 +14,7 @@ MAP = {
   'ui136j': ('boat-jetski', 640, 88), 'nnoyun': ('boat-sail', 640, 88), 'hv703p': ('boat-duck', 640, 88),
   'k5pyf5': ('bow-shark', 420, 88), 'q4l9yc': ('bow-dragon', 420, 88), 'pjmok1': ('back-twin', 420, 88),
   'gccz5c': ('icon-shield', 256, 88), 'r0otjn': ('icon-rocket', 256, 88), 'ki9qwh': ('splash', 512, 85),
-  'hvtvks': ('island-1', 640, 85), 'xgbi6p': ('banner-finish', 2048, 85), 'r8g95i': ('sky', 2048, 78), 'vwp48v': ('water', 512, 80),
+  'hvtvks': ('island-1', 640, 85), 'xgbi6p': ('banner-finish', 2048, 85), 'r8g95i': ('sky', 2048, 78), 'vwp48v': ('water', 512, 80), '6w5i5m': ('foam', 256, 88),
 }
 def clean_corner(im):
     w, h = im.size; box = (int(w * .80), int(h * .84), int(w * .97), int(h * .97))

@@ -4,6 +4,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import {foamTexture} from './textures.js';
+import {ART, tex} from './art.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -77,7 +78,8 @@ export class Foam {
   constructor(scene, max = 1800) {
     this.max = max; this.list = [];
     const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({map: foamTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#fff'});
+    this.codeTex = foamTexture();
+    const mat = new THREE.MeshBasicMaterial({map: this.codeTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#fff'});
     this.mesh = new THREE.InstancedMesh(geo, mat, max); this.mesh.count = 0; this.mesh.frustumCulled = false;
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.mesh.renderOrder = 2; scene.add(this.mesh);
@@ -88,13 +90,15 @@ export class Foam {
   ring(x, z, n = 10, r = 1.5, a = .5) { for (let i = 0; i < n; i++) { const t = i / n * 6.28; this.add({x: x + Math.cos(t) * r * .4, z: z + Math.sin(t) * r * .4, vx: Math.cos(t) * r, vz: Math.sin(t) * r, s0: 1, s1: 2.6, life: 1.6, a}); } }
   update(dt) {
     let j = 0;
+    const want = ART.img && tex('foam').userData.ready ? tex('foam') : this.codeTex, mat = this.mesh.material;   // Ken's foam picture when available
+    if (mat.map !== want) { mat.map = want; mat.needsUpdate = true; }
     for (let i = this.list.length - 1; i >= 0; i--) { const f = this.list[i]; f.life -= dt; if (f.life <= 0) this.list.splice(i, 1); }
     for (const f of this.list) {
       const k = 1 - f.life / f.max; f.x += f.vx * dt; f.z += f.vz * dt; f.vx *= .985; f.vz *= .985;
       const s = f.s0 + (f.s1 - f.s0) * Math.sqrt(k);
       this.q.setFromAxisAngle(this.up, f.rot); this.s.set(s, 1, s); this.v.set(f.x, .045, f.z);
       this.m.compose(this.v, this.q, this.s); this.mesh.setMatrixAt(j, this.m);
-      const a = f.a * (k < .1 ? k / .1 : 1 - (k - .1) / .9); const cc = f.rgb || WHITE; this.c.setRGB(a * cc[0], a * cc[1], a * cc[2]); this.mesh.setColorAt(j, this.c); j++;
+      const a = f.a * (want === this.codeTex ? 1 : .75) * (k < .1 ? k / .1 : 1 - (k - .1) / .9); const cc = f.rgb || WHITE; this.c.setRGB(a * cc[0], a * cc[1], a * cc[2]); this.mesh.setColorAt(j, this.c); j++;
     }
     this.mesh.count = j; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }

@@ -19,10 +19,11 @@ import splash from '../../../assets/images/splash.webp';
 import island from '../../../assets/images/island-1.webp';
 import banner from '../../../assets/images/banner-finish.webp';
 import sky from '../../../assets/images/sky.webp';
+import foam from '../../../assets/images/foam.webp';
 import water from '../../../assets/images/water.webp';
 
 const URL = {'boat-speed': speed, 'boat-boost': boost, 'boat-cat': cat, 'boat-jetski': jetski, 'boat-sail': sail, 'boat-duck': duck,
-  'bow-shark': shark, 'bow-dragon': dragon, 'back-twin': twin, 'icon-rocket': rocket, splash, 'island-1': island, 'banner-finish': banner, sky, water};
+  'bow-shark': shark, 'bow-dragon': dragon, 'back-twin': twin, 'icon-rocket': rocket, splash, 'island-1': island, 'banner-finish': banner, sky, water, foam};
 const cache = {};
 /** shared art switch: true = pictures, false = the 3D models built from code */
 export const ART = {img: true};

@@ -23,7 +23,7 @@ const D = {
     used: 'used', blocked: 'BLOCKED!', hit: 'HIT!', itemGot: 'got an item',
     // settings
     tPlay: 'Play', tQ: 'Questions', tItems: 'Items', tLook: 'Look', tSound: 'Sound', tNet: 'Network', tData: 'Data',
-    qTime: 'Time per question', boatImgOn: 'Boats as pictures (off = 3D models)', garageOn: 'Players design their boat (looks only)', autoNext: 'Next question automatically', nextDelay: 'Show the answer for', anim: 'Race animation',
+    qTime: 'Time per question', boatImgOn: 'Boats as pictures (off = 3D models)', garageOn: 'Players design their boat (looks only)', autoNext: 'Next question automatically', nextDelay: 'Show the answer for', anim: 'Boat run time after each question (longer or shorter)',
     maxQ: 'Questions per race (0 = all)', shuffleQ: 'Shuffle questions', finishPct: 'Finish line distance',
     finishH: 'Lower = shorter race. 75% means a boat that is always right finishes around question 18 of 20.',
     fastBonus: 'Bonus for the fastest correct answer', noAnsStep: 'Speed with no answer', wrongStep: 'Speed after a wrong answer',
@@ -44,6 +44,7 @@ const D = {
     dontShow: "Don't show at start", close: 'Close', prev: 'Back',
     // phone
     pGarage: 'Garage', gType: 'Boat', gColor: 'Color', gAccent: 'Accent', gBow: 'Front', gTop: 'Top', gBack: 'Engine', gFlag: 'Flag', gHat: 'Hat', gTrail: 'Wake', gDone: 'Done ✔',
+    pUse: 'Use it now!', pKeep: 'Keep it for later', pChoose: 'You have an item. Use it?', dRocket: 'Hits the boat just ahead of you and pushes it back. If you lead, it boosts you.', dShield: 'Blocks the next hit. Lasts a few questions.', dBanana: 'Trips the boat just behind you.',
     pName: 'Your name', pJoin: 'Join', pConn: 'Connecting to the race…', pSlowNet: 'Still connecting… check your internet.',
     pSlowHost: 'Looking for the room… is the TV open?', pNoRoom: 'Room not found. Retrying…', pLost: 'Connection lost. Reconnecting…',
     pWait: 'Look at the TV!', pLane: 'Your boat', pSent: 'Answer sent!', pTooLate: "Time's up!", pType: 'Type your answer',
@@ -72,7 +73,7 @@ const D = {
     shieldD: 'Chặn tên lửa hoặc chuối kế tiếp', rocketD: 'Bắn thuyền ngay phía trước bạn', bananaD: 'Ném vào thuyền ngay phía sau bạn',
     used: 'dùng', blocked: 'ĐÃ CHẶN!', hit: 'TRÚNG!', itemGot: 'nhận vật phẩm',
     tPlay: 'Chơi', tQ: 'Câu hỏi', tItems: 'Vật phẩm', tLook: 'Giao diện', tSound: 'Âm thanh', tNet: 'Mạng', tData: 'Dữ liệu',
-    qTime: 'Thời gian mỗi câu', boatImgOn: 'Thuyền bằng ảnh (tắt = mô hình 3D)', garageOn: 'Cho người chơi tự chọn thuyền (chỉ đẹp)', autoNext: 'Tự động chuyển câu', nextDelay: 'Hiện đáp án trong', anim: 'Thời gian thuyền chạy',
+    qTime: 'Thời gian mỗi câu', boatImgOn: 'Thuyền bằng ảnh (tắt = mô hình 3D)', garageOn: 'Cho người chơi tự chọn thuyền (chỉ đẹp)', autoNext: 'Tự động chuyển câu', nextDelay: 'Hiện đáp án trong', anim: 'Thời gian thuyền chạy sau mỗi câu (chỉnh dài/ngắn)',
     maxQ: 'Số câu mỗi ván (0 = tất cả)', shuffleQ: 'Xáo trộn câu hỏi', finishPct: 'Độ dài đường đua',
     finishH: 'Càng thấp đua càng ngắn. 75% nghĩa là thuyền luôn đúng sẽ về đích khoảng câu 18/20.',
     fastBonus: 'Thưởng cho người đúng nhanh nhất', noAnsStep: 'Tốc độ khi không trả lời', wrongStep: 'Tốc độ khi trả lời sai',
@@ -92,6 +93,7 @@ const D = {
     howto3: 'Đúng = tăng tốc! Đúng nhanh nhất = tăng tốc mạnh nhất. Sai = chậm lại.', howto4: 'Câu có hộp vật phẩm cho vật phẩm: khiên, tên lửa, chuối. Chạm để dùng!',
     dontShow: 'Không hiện khi mở game', close: 'Đóng', prev: 'Lùi',
     pGarage: 'Xưởng thuyền', gType: 'Thuyền', gColor: 'Màu chính', gAccent: 'Màu phụ', gBow: 'Mũi', gTop: 'Trên', gBack: 'Động cơ', gFlag: 'Cờ', gHat: 'Mũ', gTrail: 'Vệt sóng', gDone: 'Xong ✔',
+    pUse: 'Dùng ngay!', pKeep: 'Để dành', pChoose: 'Bạn có vật phẩm. Dùng không?', dRocket: 'Bắn thuyền ngay phía trước và đẩy nó lùi. Nếu bạn dẫn đầu thì được tăng tốc.', dShield: 'Chặn đòn kế tiếp. Có tác dụng vài câu.', dBanana: 'Làm thuyền ngay phía sau trượt vỏ chuối.',
     pName: 'Tên của bạn', pJoin: 'Vào chơi', pConn: 'Đang kết nối…', pSlowNet: 'Vẫn đang kết nối… kiểm tra mạng.',
     pSlowHost: 'Đang tìm phòng… TV đã mở chưa?', pNoRoom: 'Không thấy phòng. Đang thử lại…', pLost: 'Mất kết nối. Đang nối lại…',
     pWait: 'Nhìn lên TV!', pLane: 'Thuyền của bạn', pSent: 'Đã gửi!', pTooLate: 'Hết giờ!', pType: 'Gõ đáp án',

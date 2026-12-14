@@ -14,7 +14,7 @@ for (const [theme, img] of [['day', true], ['sunset', true], ['night', true], ['
   const ctx = await browser.newContext({viewport: {width: 1920, height: 1080}}), pg = await ctx.newPage();
   pg.on('pageerror', e => { bad++; console.log('ERR', e.message); });
   pg.on('console', m => { if (m.type() === 'error') { bad++; console.log('console', m.text()); } });
-  await pg.addInitScript(p => localStorage.setItem('answerregatta_prefs', JSON.stringify({howtoSeen: true, qTime: 30, anim: 1, maxQ: 10, ambient: false, itemEvery: 1, ...p})), {theme, boatImg: img});
+  await pg.addInitScript(p => localStorage.setItem('answerregatta_prefs', JSON.stringify({howtoSeen: true, qTime: 30, moveSec: 1, maxQ: 10, ambient: false, itemEvery: 1, ...p})), {theme, boatImg: img});
   await pg.goto(base); await pg.waitForFunction(() => window.__AR);
   await pg.evaluate(() => {
     const E = window.__AR.E, T = ['speed', 'cat', 'jetski', 'sail', 'duck'], C = ['#ff3b4f', '#2fd06b', '#00c2d1', '#ffb000', '#b36bff'];

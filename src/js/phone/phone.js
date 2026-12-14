@@ -38,8 +38,16 @@ function setItem(it) {
   const had = PH.item; PH.item = it || null;
   const b = $('#phItem'); b.classList.toggle('none', !PH.item);
   $('#phItemI').textContent = PH.item ? ITEMS[PH.item].icon : '🎁';
-  $('#phItemT').textContent = PH.item ? `${t(PH.item)} · ${t('pItem')}` : t('pNoItem');
-  if (PH.item && !had) { snd('item'); vib([40, 30, 40, 30, 120]); }
+  $('#phItemT').innerHTML = PH.item ? `${esc(t(PH.item))} · ${esc(t('pItem'))}<small>${esc(t('d' + PH.item[0].toUpperCase() + PH.item.slice(1)))}</small>` : esc(t('pNoItem'));
+  if (PH.item && !had) { snd('item'); vib([40, 30, 40, 30, 120]); PH.kept = false; }
+  if (!PH.item) $('#phChoice').classList.add('hide');
+}
+const esc = x => String(x).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+/** after answering: ask whether to use the item now or keep it */
+function choose() {
+  if (!PH.item || PH.kept || PH.paused === 'x') return;
+  const it = PH.item; $('#pcI').textContent = ITEMS[it].icon; $('#pcN').textContent = t(it); $('#pcD').textContent = t('d' + it[0].toUpperCase() + it.slice(1));
+  $('#pcUse').textContent = t('pUse'); $('#pcKeep').textContent = t('pKeep'); $('#phChoice').classList.remove('hide');
 }
 function texts() { $('#phGar').textContent = '🛠 ' + t('pGarage'); $('#gvDone').textContent = t('gDone'); GV.texts(); $('#phNameIn').placeholder = t('pName'); $('#phGo').textContent = t('pJoin'); setItem(PH.item); }
 
@@ -76,13 +84,13 @@ function onMsg(m) {
       else { if (saved) LS.del(KEY); show('phJoin'); top(); }
       break;
     }
-    case 'reset': LS.del(KEY); Object.assign(PH, {pid: null, name: '', rank: 0, q: null}); setItem(null); $('#phNameIn').value = ''; show('phJoin'); top(); break;
+    case 'reset': $('#phChoice').classList.add('hide'); LS.del(KEY); Object.assign(PH, {pid: null, name: '', rank: 0, q: null}); setItem(null); $('#phNameIn').value = ''; show('phJoin'); top(); break;
     case 'welcome': PH.pid = m.pid; me(m); GV.update(m.boat, m.taken); LS.set(KEY, {pid: PH.pid, name: PH.name, sid: m.sid}); wait(m.phase === 'lobby'); break;
     case 'wait': me(m); wait(m.lobby); break;
-    case 'q': me(m); question(m); break;
-    case 'ack': $('#phQm').textContent = '✔ ' + t('pSent'); break;
+    case 'q': me(m); PH.kept = false; $('#phChoice').classList.add('hide'); question(m); break;
+    case 'ack': $('#phQm').textContent = '✔ ' + t('pSent'); setTimeout(choose, 350); break;
     case 'pause': PH.paused = m.on; if (!m.on) { PH.deadline = performance.now() + m.remain; } $('#phQm').textContent = m.on ? t('pPaused') : (PH.locked ? t('pSent') : ''); break;
-    case 'res': me(m); result(m); break;
+    case 'res': me(m); result(m); setTimeout(choose, 900); break;
     case 'pos': me(m); if (!$('#phWait').classList.contains('hide')) wait(false); break;
     case 'item': setItem(m.item); break;
     case 'hit': vib([200, 80, 200]); snd('bad'); break;
@@ -179,6 +187,8 @@ export function initPhone() {
   $('#phGar').onclick = () => { snd('tap'); GV.open(PH.boat, PH.taken, cfg => { PH.boat = cfg; LS.set(BKEY, cfg); send({t: 'boat', boat: cfg}); }); };
   $('#gvDone').onclick = () => GV.close();
   $('#gvDice').onclick = () => GV.dice();
+  $('#pcUse').onclick = () => { $('#phChoice').classList.add('hide'); if (PH.item) { snd('tap'); vib(60); send({t: 'use'}); } };
+  $('#pcKeep').onclick = () => { PH.kept = true; $('#phChoice').classList.add('hide'); };
   $('#phItem').onclick = () => { if (!PH.item) return; snd('tap'); vib(60); send({t: 'use'}); };
   addEventListener('resize', () => { if (PH.q) fit(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && (!PH.conn || !PH.conn.open) && !PH.kicked) connect(); });
