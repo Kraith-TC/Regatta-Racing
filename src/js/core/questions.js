@@ -30,7 +30,7 @@ export function typedOk(q, text) {
   const x = norm(text); if (!x) return false;
   const ans = (q.answers || q.opts).map(norm);
   if (ans.includes(x)) return true;
-  const hs = [...String(q.q || '').toLowerCase().matchAll(/([a-z]{1,4})\s*(?:[-–_.…*]\s*){2,}/g)].map(m => m[1]);
+  const hs = [...String(q.q || '').toLowerCase().matchAll(/([a-z]{1,4})\s*(?:(?:[-–_.*]\s*){2,}|…+)/g)].map(m => m[1]);
   return ans.some(a => hs.some(h => a.length > h.length && a.startsWith(h) && a.slice(h.length) === x));
 }
 export function parseBank(text) {
