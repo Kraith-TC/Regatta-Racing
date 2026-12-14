@@ -68,11 +68,11 @@ function onMsg(conn, m) {
     const p = S.players[conn._pid], nm = cleanName(m.name); if (!p || !nm || S.phase !== 'lobby') return;
     p.name = nm; conn.send({t: 'welcome', pid: conn._pid, sid: S.sid, ...E.meFor(conn._pid), phase: S.phase}); E.syncScene(); UI.renderAll(); saveS();
   } else if (m.t === 'ans') E.onAnswer(conn._pid, m.qi, m.c, m.text);
-  else if (m.t === 'use') E.useItem(conn._pid);
+  else if (m.t === 'use') E.useItem(conn._pid, typeof m.target === 'string' ? m.target : null);
 }
 export function sendCurrent(pid) {
   const S = G.S, p = S.players[pid]; if (!p) return;
-  sendTo(pid, {t: 'item', item: p.item});
+  sendTo(pid, {t: 'item', item: p.item, mates: E.meFor(pid).mates});
   if (S.phase === 'question' && !S.ans[pid]) sendTo(pid, E.qPayload(pid));
   else if (S.phase === 'end') { const r = Object.keys(S.players).length; sendTo(pid, {t: 'end', place: E.meFor(pid).rank, of: r, winner: S.players[S.winner]?.name || '', correct: p.correct, total: S.qi + 1, ...E.meFor(pid)}); }
   else sendTo(pid, {t: 'wait', ...E.meFor(pid), lobby: S.phase === 'lobby'});

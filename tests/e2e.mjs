@@ -73,7 +73,9 @@ try {
       await phones[0].waitForSelector('#phItem:not(.none)');
       await phones[0].waitForSelector('#phChoice:not(.hide)', {timeout: 8000});   // the "use it or keep it?" card
       if (SHOTS) await phones[0].screenshot({path: join(shotDir, 'phone-item-choice.png')});
-      await phones[0].click('#pcUse'); await wait(1600); await shot(host, 'tv-item');
+      await phones[0].click('#pcUse');
+      if (await phones[0].evaluate(() => !!document.querySelector('#phTarget:not(.hide)'))) await phones[0].locator('#tgList .tg-auto').click();   // rocket / mine ask who to aim at
+      await wait(1600); await shot(host, 'tv-item');
       assert.equal(await host.evaluate(() => Object.values(window.__AR.G.S.players).find(p => p.name === 'Lan').item), null);
     }
     await wait(1300);

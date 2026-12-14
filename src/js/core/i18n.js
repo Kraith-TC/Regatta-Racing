@@ -44,7 +44,7 @@ const D = {
     dontShow: "Don't show at start", close: 'Close', prev: 'Back',
     // phone
     pGarage: 'Garage', gType: 'Boat', gColor: 'Color', gAccent: 'Accent', gBow: 'Front', gTop: 'Top', gBack: 'Engine', gFlag: 'Flag', gHat: 'Hat', gTrail: 'Wake', gDone: 'Done ✔',
-    pUse: 'Use it now!', pKeep: 'Keep it for later', pChoose: 'You have an item. Use it?', dRocket: 'Hits the boat just ahead of you and pushes it back. If you lead, it boosts you.', dShield: 'Blocks the next hit. Lasts a few questions.', dMine: 'Dropped on the boat just behind you: BOOM, it gets blown back.',
+    tgAim: 'Who do you aim at?', tgAuto: 'Auto', tgBoost: 'boost yourself', tgBack: 'Back', pUse: 'Use it now!', pKeep: 'Keep it for later', pChoose: 'You have an item. Use it?', dRocket: 'Hits the boat just ahead of you and pushes it back. If you lead, it boosts you.', dShield: 'Blocks the next hit. Lasts a few questions.', dMine: 'Dropped on the boat just behind you: BOOM, it gets blown back.',
     raceOver: 'Race over!', podiumTitle: 'Final results', correctN: 'correct',
     grpQ: 'Questions and timing', grpTrack: 'Race track', grpRules: 'Speed rules', grpPlayers: 'Players and boats', trackLen: 'Track length', tShort: 'Short', tMed: 'Medium', tLong: 'Long', tEpic: 'Epic', stepDistH: 'Longer track = boats run farther each question', maxQH: '0 = use every question in the bank', nextDelayH: 'Only for automatic next question',
     pName: 'Your name', pJoin: 'Join', pConn: 'Connecting to the race…', pSlowNet: 'Still connecting… check your internet.',
@@ -95,7 +95,7 @@ const D = {
     howto3: 'Đúng = tăng tốc! Đúng nhanh nhất = tăng tốc mạnh nhất. Sai = chậm lại.', howto4: 'Câu có hộp vật phẩm cho vật phẩm: khiên, tên lửa, thủy lôi. Chạm để dùng!',
     dontShow: 'Không hiện khi mở game', close: 'Đóng', prev: 'Lùi',
     pGarage: 'Xưởng thuyền', gType: 'Thuyền', gColor: 'Màu chính', gAccent: 'Màu phụ', gBow: 'Mũi', gTop: 'Trên', gBack: 'Động cơ', gFlag: 'Cờ', gHat: 'Mũ', gTrail: 'Vệt sóng', gDone: 'Xong ✔',
-    pUse: 'Dùng ngay!', pKeep: 'Để dành', pChoose: 'Bạn có vật phẩm. Dùng không?', dRocket: 'Bắn thuyền ngay phía trước và đẩy nó lùi. Nếu bạn dẫn đầu thì được tăng tốc.', dShield: 'Chặn đòn kế tiếp. Có tác dụng vài câu.', dMine: 'Thả vào thuyền ngay phía sau: BÙM, nó bị đẩy lùi.',
+    tgAim: 'Nhắm vào ai?', tgAuto: 'Tự động', tgBoost: 'tự tăng tốc', tgBack: 'Quay lại', pUse: 'Dùng ngay!', pKeep: 'Để dành', pChoose: 'Bạn có vật phẩm. Dùng không?', dRocket: 'Bắn thuyền ngay phía trước và đẩy nó lùi. Nếu bạn dẫn đầu thì được tăng tốc.', dShield: 'Chặn đòn kế tiếp. Có tác dụng vài câu.', dMine: 'Thả vào thuyền ngay phía sau: BÙM, nó bị đẩy lùi.',
     raceOver: 'Về đích!', podiumTitle: 'Bảng xếp hạng', correctN: 'câu đúng',
     grpQ: 'Câu hỏi và thời gian', grpTrack: 'Đường đua', grpRules: 'Luật tăng / giảm tốc', grpPlayers: 'Người chơi và thuyền', trackLen: 'Độ dài đường đua', tShort: 'Ngắn', tMed: 'Vừa', tLong: 'Dài', tEpic: 'Rất dài', stepDistH: 'Đường dài hơn = mỗi câu thuyền chạy xa hơn', maxQH: '0 = dùng hết câu trong bộ câu hỏi', nextDelayH: 'Chỉ dùng khi bật tự động chuyển câu',
     pName: 'Tên của bạn', pJoin: 'Vào chơi', pConn: 'Đang kết nối…', pSlowNet: 'Vẫn đang kết nối… kiểm tra mạng.',
