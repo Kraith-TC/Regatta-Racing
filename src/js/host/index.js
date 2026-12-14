@@ -109,7 +109,7 @@ export async function initHost() {
   AU.bind(P); AU.loadUploads();
   const stage = $('#stage');
   const ok = SCENE.init($('#gl'), {getFree: () => { const r = stage.getBoundingClientRect(); return {x: r.left, y: r.top, w: Math.max(50, r.width), h: Math.max(50, r.height)}; }, tags: $('#tags'), theme: P.theme, quality: P.quality});
-  if (!ok) $('#nogl').classList.remove('hide'); else initView(stage);
+  if (!ok) $('#nogl').classList.remove('hide'); else initView(stage); UI.initQrZoom();
   if (ok) { SCENE.setCourse(Math.max(2, Object.keys(G.S.players).length), G.S.F); E.syncScene(); for (const [pid, p] of Object.entries(G.S.players)) { SCENE.snap(pid, p.prog); if (p.shield >= 0) SCENE.shield(pid, true); } }
   for (const [id, fn] of Object.entries(BTN)) { const b = $('#' + id); if (b) b.onclick = () => { AU.init(); AU.play('click'); fn(); }; }
   $$('[data-close]').forEach(b => b.onclick = () => b.closest('.ovl, #sizeP').classList.add('hide'));
