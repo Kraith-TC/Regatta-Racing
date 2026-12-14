@@ -17,11 +17,11 @@ export const FACE_Q = (() => {
 
 /** per hull type: picture, width in world units, bow socket + stern socket (fractions of the picture, y from top) */
 const TYPE = {
-  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48], head: [.47, .17, .17]},
-  cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62], head: [.45, .18, .1]},
-  jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72], head: [.49, .1, .19]},
-  sail: {img: 'boat-sail', w: 4.2, bow: [.92, .8], stern: [.07, .9], head: [.24, .84, .08]},
-  duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82], head: [.31, .33, .2]},
+  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48], head: [.47, .17, .17], flag: [.30, .42]},
+  cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62], head: [.45, .18, .1], flag: [.27, .52]},
+  jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72], head: [.49, .1, .19], flag: [.30, .62]},
+  sail: {img: 'boat-sail', w: 4.2, bow: [.66, .93], stern: [.07, .95], head: [.24, .84, .08], flag: [.10, .95]},
+  duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82], head: [.31, .33, .2], flag: [.12, .60]},
 };
 const BOW = {shark: 'bow-shark', dragon: 'bow-dragon'}, BACK = {twin: 'back-twin', fan: 'back-fan'}, HAT = {helmet: 'hat-helmet', cap: 'hat-cap', pirate: 'hat-pirate', crown: 'hat-crown'};
 export const SPRITE_PARTS = {bow: ['plain', 'shark', 'dragon'], back: ['motor', 'twin', 'fan'], hat: ['helmet', 'cap', 'pirate', 'crown']};   // what exists as pictures
@@ -69,11 +69,11 @@ export function makeSpriteBoat(cfg) {
     parts.push(mk(HAT[cfg.hat], s, s * h / w, hx, hy - s * h / w * .35, .05));
   }
   // flag on a short pole at the stern: a picture when we have it, else the waving cloth
-  const fx = at(T.stern)[0] + .1, fy = H * .62, FLAGPIC = 'flag-' + cfg.flag;
+  const [fx, fy] = at(T.flag), FLAGPIC = 'flag-' + cfg.flag;
   let flag, fp = {count: 0, array: []}, base = [], flagPic = null;
   if (size(FLAGPIC)[0] > 1) {
-    const [w, h] = size(FLAGPIC), fh = 1.9; flagPic = tinted(FLAGPIC, {c1: cfg.c2, c2: cfg.c2}, dim); mats.push(flagPic);
-    flag = new THREE.Mesh(quad, flagPic); flag.scale.set(fh * w / h, fh, 1); flag.position.set(fx, fy, .03); face.add(flag);
+    const [w, h] = size(FLAGPIC), fh = 1.25; flagPic = tinted(FLAGPIC, {c1: cfg.c2, c2: cfg.c2}, dim); mats.push(flagPic);
+    flag = new THREE.Mesh(quad, flagPic); flag.scale.set(-fh * w / h, fh, 1); flag.position.set(fx - .28 * fh * w / h, fy - .05, .06); face.add(flag);   // mirrored: the pennant streams BACK, away from the bow
   } else {
     flag = flagMesh(cfg.flag, cfg.c2);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.3, 6), new THREE.MeshBasicMaterial({color: '#cfd6df'})); pole.position.set(fx, fy + .65, .03);
