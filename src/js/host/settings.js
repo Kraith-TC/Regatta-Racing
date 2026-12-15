@@ -10,6 +10,7 @@ import {$, el, clamp, download, fileToDataURL, mkCode} from '../core/util.js';
 import {t} from '../core/i18n.js';
 import {parseBank, bankToCSV} from '../core/questions.js';
 import {AU} from '../core/audio.js';
+import {MUSIC} from '../core/music.js';
 import {SCENE} from '../scene/scene.js';
 import {fbBase, fbHostName} from '../net/firebase-relay.js';
 import {baseUrl} from './ui.js';
@@ -109,8 +110,7 @@ function tabItems(p) {
   p.append(fld(t('itemEvery'), '', sl('itemEvery', 0, 10, 1, '')));
   for (const k of Object.keys(ITEMS)) p.append(fld(`${ITEMS[k].icon} ${t(k)}`, t(k + 'D'), slider(() => P().itemW[k], v => P().itemW[k] = v, 0, 100, 5, '')));
   p.append(fld(`${ITEMS.rocket.icon} ${t('rocketHit')}`, '', sl('rocketHit', 10, 200, 10, '%')),
-    fld(`${ITEMS.mine.icon} ${t('mineHit')}`, '', sl('mineHit', 10, 200, 10, '%')),
-    fld(`${ITEMS.shield.icon} ${t('shieldQs')}`, '', sl('shieldQs', 1, 10, 1, '')));
+    fld(`${ITEMS.mine.icon} ${t('mineHit')}`, '', sl('mineHit', 10, 200, 10, '%')));
 }
 /** camera turn: slider (live) + three presets */
 function camYawCtl() {
@@ -126,6 +126,7 @@ function tabLook(p) {
   p.append(
     fld(t('theme'), '', seg([['day', '🏝️ ' + t('thDay')], ['sunset', '🌅 ' + t('thSunset')], ['night', '🌃 ' + t('thNight')]], P().theme, v => { P().theme = v; changed('theme'); })),
     fld('🎥 ' + t('camYaw'), t('camYawH'), camYawCtl()),
+    fld('⛵ ' + t('boatSize'), t('boatSizeH'), slider(() => P().boatSize ?? 125, v => { P().boatSize = v; if (SCENE.ok) SCENE.setBoatSize(v); }, 60, 200, 5, '%')),
     fld(t('quality'), '', seg([['auto', t('qAuto')], ['high', t('qHigh')], ['low', t('qLow')]], P().quality, v => { P().quality = v; changed('quality'); })),
     fld('🔍 ' + t('size'), '', el('button', {class: 'btn', text: t('size'), onclick: () => openSize()})),
   );
@@ -133,6 +134,17 @@ function tabLook(p) {
 function tabSound(p) {
   p.append(fld(t('vol'), '', slider(() => P().vol, v => { P().vol = v; AU.setVol(); }, 0, 100, 5, '%')),
     fld(t('mute'), '', tog('mute', () => AU.setVol())), fld(t('ambient'), '', tog('ambient', () => AU.setVol())));
+  // background music: the built-in 8-bit pirate jig, or the teacher's own file
+  const mf = el('input', {type: 'file', accept: 'audio/*', class: 'hide'});
+  mf.onchange = async () => { const f = mf.files[0]; if (!f) return; await MUSIC.setFile(await fileToDataURL(f)); mf.value = ''; P().musicSrc = 'file'; P().musicRev = (P().musicRev || 0) + 1; P().music = true; changed('sound'); AU.init(); AU.setVol(); buildSettings(); };
+  p.append(el('h3', {class: 'sub', text: '🎵 ' + t('music')}),
+    fld(t('musicOn'), t('musicH'), tog('music', () => { AU.init(); AU.setVol(); })),
+    fld(t('musicVol'), '', slider(() => P().musicVol ?? 40, v => { P().musicVol = v; AU.setVol(); }, 0, 100, 5, '%')),
+    fld(t('musicSrc'), MUSIC.hasFile ? t('musicHas') : t('musicNone'), el('div', {class: 'row'},
+      seg([['pirate', '🏴‍☠️ ' + t('musicPirate')], ['file', '📁 ' + t('musicFile')]], P().musicSrc || 'pirate', v => { P().musicSrc = v; changed('sound'); AU.init(); AU.setVol(); }),
+      el('button', {class: 'btn', text: '⬆ ' + t('upload'), onclick: () => mf.click()}),
+      MUSIC.hasFile ? el('button', {class: 'btn', text: '🗑', title: t('reset'), onclick: async () => { await MUSIC.setFile(null); P().musicSrc = 'pirate'; P().musicRev = (P().musicRev || 0) + 1; changed('sound'); AU.setVol(); buildSettings(); }}) : null, mf)),
+    el('h3', {class: 'sub', text: '🔔 ' + t('effects')}));
   for (const c of SND_CATS) {
     const fi = el('input', {type: 'file', accept: 'audio/*', class: 'hide'});
     fi.onchange = async () => { const f = fi.files[0]; if (!f) return; await AU.setUpload(c, await fileToDataURL(f)); fi.value = ''; changed('sound'); buildSettings(); };

@@ -71,7 +71,7 @@ export function nudge(pid, d) {   // teacher fix: move a boat forward / back by 
   p.prog = Math.max(0, p.prog + d); SCENE.moveTo(pid, p.prog, d > 0 ? 'boost' : 'hit', 900); afterMove();
 }
 export function syncScene() {
-  ART.img = P().boatImg !== false; SCENE.setUnit(P().stepDist);
+  ART.img = P().boatImg !== false; SCENE.setUnit(P().stepDist); SCENE.setBoatSize(P().boatSize);
   SCENE.syncBoats(laneOrder().map(([pid, p]) => ({pid, color: UI.color(p), boat: p.boat, name: p.name, prog: p.prog, online: p.online || p.bot})));
   refreshTags();
 }
@@ -96,8 +96,9 @@ export async function startGame() {
   AU.play('start');
   for (const n of ['3', '2', '1']) { UI.banner(n, 'count'); AU.play('suspense'); await new Promise(r => setTimeout(r, 800)); if (s.gen !== g) return; }
   UI.banner(t('go'), 'go'); AU.play('boost');
-  for (const pid in s.players) SCENE.moveTo(pid, .15, 'boost', 1200);
-  for (const p of Object.values(s.players)) p.prog = .15;
+  const dash = clamp(9 / (P().stepDist || 20), .15, .6);   // every boat dashes clear of the start gate, so the gate never hides a boat on question 1
+  for (const pid in s.players) SCENE.moveTo(pid, dash, 'boost', 1200);
+  for (const p of Object.values(s.players)) p.prog = dash;
   await new Promise(r => setTimeout(r, 900)); if (s.gen !== g) return;
   nextQuestion();
 }
@@ -110,8 +111,8 @@ export function nextQuestion() {
   s.hard = !!q.hard || (every > 0 && (s.qi + 1) % every === 0);
   s.perm = optOrder(q, shuffle);   // one order for the TV and every phone, so letters match
   s.ans = {}; s.qStart = now(); s.qDur = P().qTime * 1000; s.paused = false; s.phase = 'question';
-  // shields run out
-  for (const [pid, p] of Object.entries(s.players)) if (p.shield >= 0 && s.qi >= p.shield) { p.shield = -1; SCENE.shield(pid, false); }
+  // a shield that blocked a hit during the last question is used up now (an unbroken shield stays up)
+  for (const [pid, p] of Object.entries(s.players)) if (p.shield >= 0 && s.qi > p.shield) { p.shield = -1; SCENE.shield(pid, false); }
   SCENE.itemBox(s.hard); if (s.hard) { AU.play('item'); setTimeout(() => UI.hardGlow(true, true), 50); }
   for (const pid in s.players) sendTo(pid, qPayload(pid));
   scheduleBots();
@@ -172,8 +173,10 @@ export function undo() {
   for (const [pid, p] of Object.entries(s.players)) { SCENE.moveTo(pid, p.prog, 'hit', 800); SCENE.shield(pid, p.shield >= 0); sendTo(pid, {t: 'item', item: p.item, mates: matesFor(pid)}); sendTo(pid, qPayload(pid)); }
   SCENE.itemBox(s.hard); UI.hideWinner(); UI.renderAll(); refreshTags(); saveS();
 }
-const pickItem = () => {
-  const w = P().itemW, keys = Object.keys(ITEMS), tot = keys.reduce((a, k) => a + Math.max(0, +w[k] || 0), 0);
+/** the race leader always gets the shield (if it has none up); otherwise a weighted draw. noShield: the leader already has a shield up */
+const pickItem = (noShield = false) => {
+  const w = {...P().itemW}; if (noShield) w.shield = 0;
+  const keys = Object.keys(ITEMS), tot = keys.reduce((a, k) => a + Math.max(0, +w[k] || 0), 0);
   let r = Math.random() * (tot || 1);
   for (const k of keys) { r -= Math.max(0, +w[k] || 0); if (r <= 0) return k; }
   return 'rocket';
@@ -184,13 +187,13 @@ export function resolve() {
   s.phase = 'review'; s.gen++; s.paused = false;
   const q = curQ(), ids = activeIds();
   const right = ids.filter(id => s.ans[id] && s.ans[id].ok).sort((a, b) => s.ans[a].t - s.ans[b].t);
-  const n = right.length, fb = P().fastBonus / 100, ms = P().moveSec * 1000, gained = [];
+  const n = right.length, fb = P().fastBonus / 100, ms = P().moveSec * 1000, gained = [], leader = ranking()[0];
   for (const id of ids) {
     const p = s.players[id], a = s.ans[id]; let d, kind;
     if (a && a.ok) { const i = right.indexOf(id), f = n > 1 ? 1 - i / (n - 1) : 1; d = 1 + fb * f; kind = i === 0 ? 'boostFast' : 'boost'; p.correct++; }
     else if (a) { d = P().wrongStep / 100; kind = 'slow'; }
     else { d = P().noAnsStep / 100; kind = 'cruise'; }
-    if (a && a.ok && s.hard) { if (!p.item) { p.item = pickItem(); gained.push({pid: id, item: p.item}); } else d += .25; }
+    if (a && a.ok && s.hard) { if (!p.item) { p.item = id === leader && p.shield < 0 ? 'shield' : pickItem(id === leader); gained.push({pid: id, item: p.item}); } else d += .25; }
     p.prog += d; p.last = {kind, ok: !!(a && a.ok), d, place: a && a.ok ? right.indexOf(id) + 1 : 0};
     SCENE.moveTo(id, p.prog, kind, ms * (kind === 'boostFast' ? 1 : kind === 'boost' ? 1.05 : 1.15));
   }
@@ -216,6 +219,19 @@ export function resolve() {
 export function afterMove() { refreshTags(); UI.renderBoard(); UI.renderMini(); for (const id in S().players) sendTo(id, {t: 'pos', ...meFor(id)}); saveS(); }
 
 /* ---------- items ---------- */
+/** p.shield: -1 = none, SHIELD_UP = up until something hits it, a question index = it blocked during that question (blocks everything until the next one) */
+export const SHIELD_UP = 1e9;
+/** where a hit boat ends up: it slides back the full amount through open water, but every boat it falls behind halves what is left,
+ *  so a runaway leader drops back to the pack without being thrown far behind it. Nobody else moves. */
+export function pushBack(pid, back, players = S().players) {
+  const me = players[pid], behind = Object.entries(players).filter(([id, q]) => id !== pid && q.prog < me.prog).map(([, q]) => q.prog).sort((a, b) => b - a);
+  let pos = me.prog, left = back;
+  for (const x of behind) {
+    const gap = pos - x; if (left <= gap) break;
+    pos = x; left = (left - gap) * .5;
+  }
+  return Math.max(0, pos - left);
+}
 const inPlay = () => ['question', 'review'].includes(S().phase);
 function nearest(pid, ahead) {
   const s = S(), me = s.players[pid], r = ranking(), myR = r.indexOf(pid);
@@ -229,7 +245,7 @@ export async function useItem(pid, pick) {
   const it = p.item; p.item = null; sendTo(pid, {t: 'item', item: null}); refreshTags();
   const g = s.gen;
   if (it === 'shield') {
-    p.shield = s.qi + Math.max(1, P().shieldQs); SCENE.shield(pid, true); AU.play('shield'); UI.itemFx('shield', p.name, '', UI.color(p)); UI.feed(`${ITEMS.shield.icon} ${p.name}`, UI.color(p)); saveS(); return;
+    p.shield = SHIELD_UP; SCENE.shield(pid, true); AU.play('shield'); UI.itemFx('shield', p.name, '', UI.color(p)); UI.feed(`${ITEMS.shield.icon} ${p.name}`, UI.color(p)); saveS(); return;
   }
   const chosen = pick && pick !== pid && s.players[pick] ? pick : null;   // picked on the phone; else the old rule
   let target = chosen || (it === 'rocket' ? nearest(pid, true) : (nearest(pid, false) || nearest(pid, true)));
@@ -244,10 +260,10 @@ export async function useItem(pid, pick) {
   await (it === 'rocket' ? SCENE.rocket(pid, target, blocked) : SCENE.mine(pid, target, blocked));
   if (!s.players[target]) return;
   UI.impact(!blocked);
-  if (blocked) { tp.shield = -1; SCENE.shield(target, false); AU.play('shield'); UI.banner(t('blocked'), 'blk'); }
+  if (blocked) { if (tp.shield === SHIELD_UP) tp.shield = s.qi; AU.play('shield'); UI.banner(t('blocked'), 'blk'); }   // still blocks every throw of this question, gone at the next one
   else {
     const back = (it === 'rocket' ? P().rocketHit : P().mineHit) / 100;
-    tp.prog = Math.max(0, tp.prog - back); SCENE.moveTo(target, tp.prog, 'hit', 1000); AU.play('hit'); UI.banner(t('hit'), 'hit');
+    tp.prog = pushBack(target, back); SCENE.moveTo(target, tp.prog, 'hit', 1000); AU.play('hit'); UI.banner(t('hit'), 'hit');
     sendTo(target, {t: 'hit', by: p.name, item: it});
   }
   setTimeout(() => { afterMove(); void g; }, 1050);

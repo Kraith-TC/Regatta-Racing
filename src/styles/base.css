@@ -77,6 +77,7 @@ textarea.bank { width: 100%; min-height: 40vh; padding: .7em; border-radius: .5e
 /* player cards (lobby, players window, teacher screen) */
 .pgrid, #lbList { display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); gap: .5em; align-content: start; }
 .pcard { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6em; padding: .4em .6em; border-radius: .8em; background: #000b; border: .15em solid var(--c); border-left-width: .5em; min-width: 0; animation: popin .3s; }
+.pcard.still { animation: none; }
 .pcard.off { opacity: .6; border-style: dashed; }
 .pcard .pav { width: 2.2em; height: 2.2em; border-radius: 50%; display: grid; place-items: center; background: var(--c); box-shadow: inset 0 -.15em 0 #0005; font-size: 1.1em; }
 .pcard .pmid { display: flex; flex-direction: column; min-width: 0; }
@@ -90,3 +91,5 @@ textarea.bank { width: 100%; min-height: 40vh; padding: .7em; border-radius: .5e
 body.tv .pcard .ptools { display: none; }
 body.tv .pcard .pn { cursor: default; pointer-events: none; }
 .camyaw { display: flex; flex-direction: column; gap: .5em; }
+.btn.ic.off { opacity: .45; filter: grayscale(1); }
+#setPane h3.sub { margin: .8em 0 .2em; font-size: 1.05em; color: #ffe9a8; }

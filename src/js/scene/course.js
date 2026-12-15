@@ -8,7 +8,7 @@ import {ART, tex, size} from './art.js';
 
 export const LANE_W = 5.2;
 /** lane width for n boats: big classes get narrower lanes so the whole fleet still fits on the TV */
-export const laneW = n => n <= 12 ? LANE_W : Math.max(2.8, LANE_W * Math.sqrt(12 / n));
+export const laneW = n => n <= 8 ? LANE_W : Math.max(3, LANE_W * Math.sqrt(8 / n));   // narrower than before (was from 12 boats): bigger boats may overlap a little, the camera comes closer
 
 function gate(word, span, color) {
   const g = new THREE.Group();

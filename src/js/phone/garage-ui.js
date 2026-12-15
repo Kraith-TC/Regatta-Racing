@@ -21,7 +21,7 @@ function initGL() {
   G.scene.add(new THREE.HemisphereLight('#ffffff', '#6aa6c8', 1.1));
   const d = new THREE.DirectionalLight('#fff4d6', 1.6); d.position.set(-3, 6, 4); G.scene.add(d);
   const sea = new THREE.Mesh(new THREE.CircleGeometry(4.2, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#2bb3c9', transparent: true, opacity: .9}));
-  sea.position.y = -.05; G.scene.add(sea);
+  sea.position.y = -.05; sea.renderOrder = -1; sea.material.depthWrite = false; G.scene.add(sea);   // drawn first and never in front: the motor hanging off the stern stays visible
   G.cam = new THREE.PerspectiveCamera(32, 1, .1, 50); G.cam.position.set(-7.2, 4.6, 8.6); G.cam.lookAt(0, .9, 0);
 }
 function resize() {

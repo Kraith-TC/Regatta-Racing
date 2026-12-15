@@ -36,3 +36,10 @@ export function playerCard(o) {
   card.style.setProperty('--c', o.color);
   return card;
 }
+
+/** before a list of cards is rebuilt: cards for sailors already on screen must not replay the pop-in animation (it made names blink whenever somebody changed boat) */
+export function keepCards(box, cards) {
+  const shown = new Set([...box.querySelectorAll('.pcard')].map(c => c.dataset.pid));
+  for (const c of cards) if (shown.has(c.dataset.pid)) c.classList.add('still');
+  return cards;
+}
