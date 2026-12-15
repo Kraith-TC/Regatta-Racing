@@ -44,7 +44,7 @@ export function setBoat(pid, cfg) {
 export function addPlayer(pid, name, bot = false, boat = null) {
   const s = S(); let p = s.players[pid];
   if (p) { p.name = name; p.online = true; if (boat && s.phase === 'lobby' && P().garage !== false) p.boat = fitBoat(pid, boat); return p; }
-  if (Object.keys(s.players).length >= MAX_PLAYERS) return null;
+  if (Object.keys(s.players).length >= MAX_PLAYERS) return null;   // MAX_PLAYERS is Infinity: no cap
   const lane = freeLane(); if (lane < 0) return null;
   p = s.players[pid] = {name, lane, prog: 0, item: null, shield: -1, correct: 0, online: true, bot, av: AVATARS[lane % AVATARS.length], joinedAt: Date.now(), last: null};
   { const used = takenColors(pid); const c1 = BOAT_COLORS.find(c => !used.includes(c)) || BOAT_COLORS[lane % BOAT_COLORS.length]; p.boat = boat && P().garage !== false ? fitBoat(pid, boat) : (bot ? randomBoat(c1) : cleanBoat({...randomBoat(c1), c1})); if (!boat) p.boat.c1 = c1; }

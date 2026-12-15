@@ -10,11 +10,11 @@ import {Sky} from 'three/addons/objects/Sky.js';
 import {waterNormals, softDot} from './textures.js';
 import {makeSea} from './water.js';
 import {BOAT_LEN} from './boat.js';
-import {makeAnyBoat as makeBoat} from './boat-sprite.js';
+import {makeAnyBoat as makeBoat, CAM_DIR, CAM_YAW} from './boat-sprite.js';
 import {ART, tex} from './art.js';
 import {boatKey} from '../core/garage.js';
 import {Particles, Foam} from './fx.js';
-import {Course, LANE_W} from './course.js';
+import {Course, laneW} from './course.js';
 import {makeItemBox, makeRocket, makeMine, makeShield, itemIcon} from './items.js';
 
 export const BS = 1.45;   // boats are drawn this much bigger than their model so they read well on a classroom TV
@@ -22,7 +22,11 @@ export const BS = 1.45;   // boats are drawn this much bigger than their model s
 const GAP0 = 14, GAPX = 20;
 const squeeze = d => d <= GAP0 ? d : GAP0 + GAPX * (1 - Math.exp(-(d - GAP0) / GAPX));
 export const UNIT = 6;   // default world units per step; the real value is SCENE.unit (teacher setting)
-const CAM_DIR = new THREE.Vector3(-.45, .5, 1).normalize(), ELEV = Math.asin(CAM_DIR.y);   // world units per "step" of progress
+const ELEV = Math.asin(CAM_DIR.y);
+// screen-right as a world direction (the camera never rolls): going along the track (+x) moves right, so do the near lanes (+z)
+const RX = CAM_DIR.z / Math.hypot(CAM_DIR.x, CAM_DIR.z), RZ = -CAM_DIR.x / Math.hypot(CAM_DIR.x, CAM_DIR.z);
+const UP = new THREE.Vector3().crossVectors(CAM_DIR, new THREE.Vector3(RX, 0, RZ));   // screen-up as a world direction
+const SUN_TURN = CAM_YAW - 24.2;   // the sun turns with the camera so light and glints look as they did before the camera was turned
 const themeIsDay = n => n === 'day';
 const THEMES = {
   day: {elev: 38, azi: 205, turb: 1.6, ray: 2.4, mie: .003, mieG: .8, exp: .55, sea: ['#0a6a96', '#1ec8cf', '#9fdcff'], fog: '#bfe3f2', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2},
@@ -32,11 +36,13 @@ const THEMES = {
 const SW = {dx: 1, dz: 0, k: .075, w: -.6};   // wave sets run along the track, against the boats; wave number, speed (same as the sea shader)
 const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const rnd = (a, b) => a + Math.random() * (b - a);
-const EDGE_START = 9, EDGE_FINISH = 14;   // sea kept visible before the start gate / after the finish line
+const EDGE_START = 14, EDGE_FINISH = 18;   // sea kept visible before the start gate / after the finish line
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 const hue = h => { const f = n => { const k = (n + h * 12) % 12; return .35 + .65 * (.5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
 const easeOut = k => 1 - Math.pow(1 - k, 3);
+/** camera target x (target at z = 0, camera distance D) that puts the water point (px, 0, pz) exactly on the left (t = -tan) or right (t = +tan) edge of the picture */
+const edgeCx = (px, pz, D, t) => { const k = RX + t * CAM_DIR.x; return px - (t * D - t * pz * CAM_DIR.z - pz * RZ) / (Math.abs(k) < .05 ? .05 * Math.sign(k || 1) : k); };
 
 export const SCENE = {
   ok: false, boats: new Map(), anims: [], t: 0, unit: UNIT, drift: 0, cv: 0, pace: null,
@@ -71,11 +77,11 @@ export const SCENE = {
     const s = this.scene;
     if (this.sky) { s.remove(this.sky); this.sky = null; }
     if (this.dome) { s.remove(this.dome); this.dome = null; }
-    const phi = THREE.MathUtils.degToRad(90 - T.elev), th = THREE.MathUtils.degToRad(T.azi);
+    const phi = THREE.MathUtils.degToRad(90 - T.elev), th = THREE.MathUtils.degToRad(T.azi - SUN_TURN);
     this.sunDir.setFromSphericalCoords(1, phi, th);
     if (this.skyImg) { s.remove(this.skyImg); this.skyImg = null; }
     if (themeIsDay(name)) {   // Ken's picture of sky and far islands (sea below the horizon hides under the water)
-      const R = 2500, arc = 2.3, H = R * arc / 4, c = Math.atan2(.45, -1);
+      const R = 2500, arc = 2.3, H = R * arc / 4, c = Math.atan2(-CAM_DIR.x, -CAM_DIR.z);   // centred on where the camera looks
       const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24, 1, true, c - arc / 2, arc), new THREE.MeshBasicMaterial({map: tex('sky'), side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false}));
       m.geometry.translate(0, H * .67, 0); m.renderOrder = -1; this.skyImg = m; s.add(m);
     }
@@ -140,7 +146,7 @@ export const SCENE = {
     this.setCourse(this.lanes, this.finishX * k / u);
   },
   setCourse(lanes, finishProg) { this.lanes = Math.max(2, lanes); this.finishX = finishProg * this.unit; this.course.build(this.lanes, this.finishX); },
-  laneZ(i, n) { return (i - (n - 1) / 2) * LANE_W; },
+  laneZ(i, n) { return (i - (n - 1) / 2) * laneW(Math.max(2, n)); },
   /** list: [{pid, color, name, prog, lane}] in lane order */
   syncBoats(list) {
     const seen = new Set();
@@ -384,7 +390,7 @@ export const SCENE = {
     const W = innerWidth, H = innerHeight, cam = this.cam;
     cam.aspect = W / H;
     cam.setViewOffset(W, H, W / 2 - (fr.x + fr.w / 2), H / 2 - (fr.y + fr.h / 2), W, H);
-    let cx, span, depth = (this.lanes - 1) * LANE_W + 8;
+    const LW = laneW(this.lanes); let cx, span, depth = (this.lanes - 1) * LW + 8;
     const fb = this.focus && this.boats.get(this.focus);
     if (fb) { cx = fb.x; span = this.focusSpan || 26; depth = this.focusDepth || 18; }
     else {
@@ -394,17 +400,28 @@ export const SCENE = {
       cx = (minX + maxX) / 2 + 2;
     }
     const vf = THREE.MathUtils.degToRad(cam.fov), hfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.w / H);
-    const vfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.h / H);
-    const dW = span / 2 / Math.tan(hfFree / 2), dD = depth * Math.sin(ELEV) * .62 / Math.tan(vfFree / 2);
-    const lo = fb && this.focusSpan ? 11 : 26; let want = clamp(Math.max(dW, dD, lo), lo, 420);
-    const vw = this.view, tanH = Math.tan(hfFree / 2), rx = 1 / Math.hypot(1, CAM_DIR.x / CAM_DIR.z);   // rx: screen-right is not exactly world x
+    const vfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.h / H), tanH = Math.tan(hfFree / 2);
+    const lo = fb && this.focusSpan ? 11 : 26;
+    let want = clamp(Math.max(span / 2 / tanH, depth * Math.sin(ELEV) * .62 / Math.tan(vfFree / 2), lo), lo, 420);   // the usual framing (Ken tuned boat size with it)
+    if (!fb) {   // big fleets: the turned camera sees the pack as a slanted box; back off until every corner (all lanes, hulls + name tags) fits the free area
+      const hz = (this.lanes - 1) * LW / 2 + 1, hx = (maxX - minX) / 2 + BOAT_LEN * BS * .7, mx = (minX + maxX) / 2 - cx, tV = Math.tan(vfFree / 2), tH = tanH;
+      const pts = []; for (const x of [mx - hx, mx + hx]) for (const z of [-hz, hz]) for (const y of [0, 3.6 * BS]) pts.push([x, y, z]);
+      const fits = D => pts.every(([ax, ay, az]) => { const dep = D - (ax * CAM_DIR.x + ay * CAM_DIR.y + az * CAM_DIR.z); return dep > 1 && Math.abs(ax * RX + az * RZ) / dep <= tH && Math.abs(ax * UP.x + ay * UP.y + az * UP.z) / dep <= tV; });
+      if (!fits(want)) { let a = want, b = 600; if (!fits(b)) a = b; else for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (fits(m)) b = m; else a = m; } want = b; }
+    }
+    const vw = this.view, rx = RX;   // rx: screen-right is not exactly world x
     if (!fb) {
-      // the picture never shows more sea than a short margin before the start gate and after the finish line
-      const x0 = -4 - EDGE_START, x1 = this.finishX + EDGE_FINISH, maxD = Math.max(lo, (x1 - x0) * rx / 2 / tanH * 1.25);   // 1.25: the far end looks smaller (perspective)
+      // the picture never shows more sea than a margin before the start gate and after the finish line; both gates (every lane) always fit
+      const hz = (this.lanes - 1) * LW / 2 + 3, x0 = -4 - EDGE_START, x1 = this.finishX + EDGE_FINISH;
+      const tE = tanH * .9;   // and a little screen space too, so a gate is never glued to the edge
+      const lim = D => [Math.min(edgeCx(x0, -hz, D, -tE), edgeCx(x0, hz, D, -tE)), Math.max(edgeCx(x1, -hz, D, tE), edgeCx(x1, hz, D, tE))];
+      let lo2 = lo, hi2 = 3000;   // farthest camera distance at which the whole course still fills the picture (exact, perspective included)
+      if (lim(lo2)[0] >= lim(lo2)[1]) hi2 = lo2; else for (let i = 0; i < 40; i++) { const m = (lo2 + hi2) / 2; const [a, b] = lim(m); if (a < b) lo2 = m; else hi2 = m; }
+      const maxD = Math.max(lo, hi2);
       this.zMin = want / maxD;
       if (vw.manual) { vw.zoom = clamp(vw.zoom, this.zMin, 8); want = clamp(want / vw.zoom, 8, 1100); cx = vw.x; }
-      const hx = want * tanH / rx, a = x0 + hx, b = x1 - hx;
-      cx = a > b ? (x0 + x1) / 2 : clamp(cx, a, b);
+      const [a, b] = lim(want);
+      cx = a > b ? (a + b) / 2 : clamp(cx, a, b);
       if (vw.manual) vw.x = cx;
     }
     const k = Math.min(1, dt * (this.dragging ? 22 : vw.manual && !fb ? 8 : 1.8));
