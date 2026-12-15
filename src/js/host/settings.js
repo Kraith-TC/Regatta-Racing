@@ -5,7 +5,7 @@
    (the teacher tab saves to localStorage, the TV tab hears the 'storage' event).
    ============================================================ */
 import {G, saveP, loadPrefs} from './state.js';
-import {DEF, SND_CATS, ITEMS, GAME} from '../core/config.js';
+import {DEF, SND_CATS, ITEMS, GAME, SAMPLE_BANK} from '../core/config.js';
 import {$, el, clamp, download, fileToDataURL, mkCode} from '../core/util.js';
 import {t} from '../core/i18n.js';
 import {parseBank, bankToCSV} from '../core/questions.js';
@@ -102,6 +102,7 @@ function tabQ(p) {
     el('button', {class: 'btn go', text: '✔ ' + t('applyQ'), onclick: apply}),
     el('button', {class: 'btn', text: '📂 ' + t('importQ'), onclick: () => fi.click()}),
     el('button', {class: 'btn', text: '💾 ' + t('exportQ'), onclick: () => download('answer_regatta_questions.csv', bankToCSV(parseBank(ta.value).qs), 'text/csv;charset=utf-8')}),
+    el('button', {class: 'btn', text: '⬇ ' + t('sampleFile'), onclick: () => download('answer_regatta_sample.csv', '\ufeff' + SAMPLE_BANK.trim().replace(/\r?\n/g, '\r\n'), 'text/csv;charset=utf-8')}),
     el('button', {class: 'btn', text: '↺ ' + t('sampleQ'), onclick: () => { ta.value = DEF.bank; apply(); }}), fi));
 }
 function tabItems(p) {

@@ -8,7 +8,7 @@
 import {G, saveS, freshState, ranking, rankOf, freeLane, laneOrder} from './state.js';
 import {ITEMS, AVATARS, MAX_PLAYERS, BOAT_COLORS} from '../core/config.js';
 import {cleanBoat, randomBoat} from '../core/garage.js';
-import {typedOk} from '../core/questions.js';
+import {typedOk, optOrder} from '../core/questions.js';
 import {shuffle, mkCode, rnd, clamp} from '../core/util.js';
 import {AU} from '../core/audio.js';
 import {t} from '../core/i18n.js';
@@ -108,7 +108,7 @@ export function nextQuestion() {
   s.qi++; s.gen++;
   const q = curQ(), anyHard = G.BANK.some(x => x.hard), every = P().itemEvery || (anyHard ? 0 : 4);
   s.hard = !!q.hard || (every > 0 && (s.qi + 1) % every === 0);
-  s.perm = shuffle(q.opts.map((_, i) => i));   // one order for the TV and every phone, so letters match
+  s.perm = optOrder(q, shuffle);   // one order for the TV and every phone, so letters match
   s.ans = {}; s.qStart = now(); s.qDur = P().qTime * 1000; s.paused = false; s.phase = 'question';
   // shields run out
   for (const [pid, p] of Object.entries(s.players)) if (p.shield >= 0 && s.qi >= p.shield) { p.shield = -1; SCENE.shield(pid, false); }
