@@ -17,11 +17,12 @@
     "test:fb": "node tests/fbsetup.mjs",
     "test:lobby": "node tests/lobby.mjs",
     "test:visual": "node tests/visual.mjs",
-    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl && npm run test:garage && npm run test:art && npm run test:two && npm run test:players && npm run test:lobby && npm run test:header && npm run test:pack && npm run test:fb && npm run test:target && npm run test:camera && npm run test:cloud",
+    "test": "npm run test:unit && npm run build && npm run test:e2e && npm run test:ctl && npm run test:garage && npm run test:art && npm run test:two && npm run test:players && npm run test:lobby && npm run test:header && npm run test:pack && npm run test:fb && npm run test:target && npm run test:camera && npm run test:cloud && npm run test:items",
     "test:ctl": "node tests/ctl.mjs",
     "test:target": "node tests/target.mjs",
     "test:cloud": "node tests/cloud.mjs",
-    "test:camera": "node tests/camera.mjs"
+    "test:camera": "node tests/camera.mjs",
+    "test:items": "node tests/items.mjs"
   },
   "author": "Kiên Khúc",
   "license": "UNLICENSED",

@@ -17,7 +17,8 @@ import {Particles, Foam} from './fx.js';
 import {Course, laneW} from './course.js';
 import {makeItemBox, makeRocket, makeMine, makeShield, itemIcon} from './items.js';
 
-export const BS = 1.45;   // boats are drawn this much bigger than their model so they read well on a classroom TV
+export const BS0 = 1.45;   // boats are drawn this much bigger than their model so they read well on a classroom TV (x the teacher's boat size setting)
+export let BS = BS0 * 1.25;
 // The picture shows the pack squeezed: a boat far behind the leader is drawn closer (rank order is kept, the hidden progress decides who is ahead)
 const GAP0 = 14, GAPX = 20;
 const squeeze = d => d <= GAP0 ? d : GAP0 + GAPX * (1 - Math.exp(-(d - GAP0) / GAPX));
@@ -34,7 +35,7 @@ function camVectors() {
 camVectors();
 const themeIsDay = n => n === 'day';
 const THEMES = {
-  day: {elev: 38, azi: 205, turb: 1.6, ray: 2.4, mie: .003, mieG: .8, exp: .55, sea: ['#0a6a96', '#1ec8cf', '#9fdcff'], fog: '#bfe3f2', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2},
+  day: {elev: 38, azi: 205, turb: 1.6, ray: 2.4, mie: .003, mieG: .8, exp: .55, sea: ['#0058a3', '#08bfc4', '#aee9ff'], fog: '#bfe3f2', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2},
   sunset: {elev: 3.2, azi: 248, turb: 9, ray: 3, mie: .006, mieG: .92, exp: .45, sea: ['#173a63', '#2b8a9a', '#ffb98a'], fog: '#d9a07a', sun: '#ffbe85', hemi: ['#ffcfa8', '#2a2440', .9], dir: 2.4},
   night: {night: true, elev: 24, azi: 200, exp: .85, sea: ['#041a33', '#0d4f73', '#3b3f8f'], fog: '#0c1330', sun: '#b8d4ff', hemi: ['#5a6ec0', '#0a0f22', .7], dir: .9},
 };
@@ -140,7 +141,7 @@ export const SCENE = {
     const T = this.T, u = this.water.material.uniforms;
     u.uDeep.value.set(T.sea[0]); u.uShallow.value.set(T.sea[1]); u.uSky.value.set(T.sea[2]);
     u.uSun.value.set(T.night ? '#cfe0ff' : T.sun); u.uSunDir.value.copy(this.sunDir); u.uGlint.value = T.night ? .6 : 1;
-    this.texAmt = T.night ? .3 : T.sea[0] === '#173a63' ? .45 : .55; u.uTexMul.value.set(...(T.night ? [.22, .3, .45] : T.sea[0] === '#173a63' ? [.9, .75, .7] : [1, 1, 1]));
+    this.texAmt = T.night ? .3 : T.sea[0] === '#173a63' ? .4 : .2; u.uTexMul.value.set(...(T.night ? [.22, .3, .45] : T.sea[0] === '#173a63' ? [.9, .75, .7] : [1, 1, 1]));
   },
   resize() {
     if (!this.r) return;
@@ -191,7 +192,7 @@ export const SCENE = {
   setTag(pid, rank, item) {
     const B = this.boats.get(pid); if (!B) return;
     B.tag.querySelector('.tp').textContent = rank; B.tag.querySelector('.ti').textContent = item || '';
-    B.tag.classList.toggle('lead', rank === 1);
+    B.tag.classList.toggle('lead', rank === 1); B.tag.style.zIndex = 1000 - rank;   // a better place is drawn on top when name tags overlap
   },
   /** animate a boat to a progress value. kind: boostFast | boost | cruise | slow | hit | rocketBoost | reset */
   moveTo(pid, prog, kind = 'boost', ms = 3000) {
@@ -199,7 +200,12 @@ export const SCENE = {
     B.from = B.tx; B.to = prog * this.unit; B.t0 = performance.now(); B.dur = Math.max(1, ms); B.kind = kind;
     if (kind === 'reset') { B.x = B.tx = B.from = B.to; B.dur = 0; }
   },
-  snap(pid, prog) { const B = this.boats.get(pid); if (B) { B.x = B.tx = B.from = B.to = prog * this.unit; B.dur = 0; } },
+  snap(pid, prog) { const B = this.boats.get(pid); if (B) { B.x = B.tx = B.from = B.to = prog * this.unit; B.dur = 0; } this.anchor = null; },
+  /** teacher setting: boat size in % (100 = the size before Dec 2026) */
+  setBoatSize(pct) {
+    const v = BS0 * clamp(+pct || 125, 60, 220) / 100; if (Math.abs(v - BS) < 1e-6) return; const k = v / BS; BS = v;
+    for (const B of this.boats.values()) { B.boat.root.scale.setScalar(BS); if (B.shield) B.shield.scale.multiplyScalar(k); }
+  },
   pos(pid) { const B = this.boats.get(pid); return B ? new THREE.Vector3(B.x, 0, B.z) : new THREE.Vector3(); },
   /** a wave set rolls through every ~22 s (same maths as the sea shader): boats rise and tilt as it passes */
   swell(x, z) {
@@ -336,7 +342,7 @@ export const SCENE = {
     // the world keeps rolling: sea, buoys and foam stream past even while the boats wait for the answers
     const cvT = this.pace ? this.pace() : 0; this.cv += (cvT - this.cv) * Math.min(1, dt * 1.1); this.drift += this.cv * dt;
     const cv = this.cv;
-    let lead = -Infinity;
+    let lead = -Infinity, fwd = false;
     for (const B of this.boats.values()) {
       B.lx = B.x;
       if (B.dur) {
@@ -344,9 +350,14 @@ export const SCENE = {
         const f = B.kind === 'hit' ? easeOut(k) : ease(k);
         B.tx = B.from + (B.to - B.from) * f; if (k >= 1) { B.dur = 0; B.tx = B.to; }
       }
-      lead = Math.max(lead, B.tx);
+      lead = Math.max(lead, B.tx); if (B.dur && B.kind !== 'hit') fwd = true;
     }
-    for (const B of this.boats.values()) B.x = lead - squeeze(lead - B.tx);   // drawn position: pack squeezed, order unchanged
+    // the squeeze is measured from an anchor that does not jump back when the leader is hit (else the whole pack was drawn sliding back with it);
+    // it catches up with the real leader only while boats sail forward, where nobody notices
+    if (this.anchor == null || lead > this.anchor || !isFinite(this.anchor)) this.anchor = lead;
+    else if (fwd) this.anchor += (lead - this.anchor) * Math.min(1, dt * 1.5);
+    const anc = this.anchor;
+    for (const B of this.boats.values()) B.x = anc - squeeze(anc - B.tx);   // drawn position: pack squeezed, order unchanged
     let minX = Infinity, maxX = -Infinity;
     for (const B of this.boats.values()) {
       const lx = B.lx;
@@ -354,9 +365,12 @@ export const SCENE = {
       B.z += (B.zT - B.z) * Math.min(1, dt * 3);
       const rs = Math.abs(B.speed), sp = rs + cv, fast = sp > 5.5;   // sp = speed through the water (own motion + the rolling sea)
       const root = B.boat.root, body = B.boat.body, sw = this.swell(B.x, B.z);
-      root.position.set(B.x, Math.sin(t * 1.6 + B.ph) * .08 + (fast ? .12 : 0) + sw.s * sw.env * .5, B.z);
-      body.rotation.z = clamp(B.speed * .011 + cv * .004, -.05, .16) + Math.sin(t * 1.3 + B.ph) * .025 + sw.c * sw.env * .08;
-      body.rotation.x = Math.sin(t * 1.1 + B.ph * 2) * .04 + sw.s * sw.env * .03;
+      // bob on the sea: a gentle rocking all the time, bigger on a passing wave set. On the way down the hull only dips a little into the water,
+      // so a high wave never swallows the boat picture
+      const bob = Math.sin(t * 1.6 + B.ph) * .16 + Math.sin(t * .93 + B.ph * 1.7) * .08 + sw.s * sw.env * .75;
+      root.position.set(B.x, (bob > 0 ? bob : bob * .22) + (fast ? .12 : 0), B.z);
+      body.rotation.z = clamp(B.speed * .011 + cv * .004, -.05, .16) + Math.sin(t * 1.3 + B.ph) * .045 + sw.c * sw.env * .11;
+      body.rotation.x = Math.sin(t * 1.1 + B.ph * 2) * .06 + sw.s * sw.env * .04;
       if (B.spin) {
         const k = clamp((now - B.spin.t0) / B.spin.dur, 0, 1);
         root.rotation.y = easeOut(k) * Math.PI * 2 * B.spin.turns; root.position.y += Math.sin(k * Math.PI) * 1.4;
@@ -365,11 +379,11 @@ export const SCENE = {
       B.boat.wave(t + B.ph, rs + cv * .3, this.unit * .27);
       // wakes: foam behind the boat and the classic V
       if (sp > .4) {
-        B.wake += sp * dt * 1.3 * Math.min(1, 8 / this.unit) * .8;
+        B.wake += sp * dt * 1.3 * Math.min(1, 8 / this.unit) * .6;
         while (B.wake > 1) {
           B.wake -= 1; const sx = B.x - BOAT_LEN * BS / 2 - .3;
           const tr = B.boat.cfg.trail, rgb = tr === 'rainbow' ? hue((t * .35 + B.ph) % 1) : null;
-          this.foam.add({x: sx + rnd(-.3, .3), z: B.z + rnd(-.2, .2), s0: 1.2, s1: 3.2 + sp * .1, life: 2.6, a: clamp(.25 + sp * .05, .25, .75) * (rgb ? 1.2 : 1), rgb});
+          this.foam.add({x: sx + rnd(-.3, .3), z: B.z + rnd(-.2, .2), s0: 1.1, s1: 2.6 + sp * .08, life: 2.1, a: clamp(.25 + sp * .05, .25, .75) * (rgb ? 1.2 : 1), rgb});
           if (tr === 'sparkle') this.fx.add({x: sx, y: .5, z: B.z + rnd(-.5, .5), vx: rnd(-1, 0), vy: rnd(1, 3), vz: rnd(-1, 1), life: rnd(.6, 1.1), size: rnd(.2, .4), color: Math.random() < .5 ? '#fff6a8' : '#ffffff', g: 3, a: 1});
           for (const s of [-1, 1]) this.foam.add({x: B.x - .4, z: B.z + s * 1.5, vx: -sp * .05, vz: s * (1 + sp * .12), s0: 1.2, s1: 3.4, life: 2.4, a: clamp(.18 + sp * .04, .18, .6)});
         }
@@ -402,7 +416,7 @@ export const SCENE = {
     const fr = this.getFree ? this.getFree() : {x: 0, y: 0, w: innerWidth, h: innerHeight};
     const W = innerWidth, H = innerHeight, cam = this.cam;
     cam.aspect = W / H;
-    cam.setViewOffset(W, H, W / 2 - (fr.x + fr.w / 2), H / 2 - (fr.y + fr.h / 2), W, H);
+    cam.setViewOffset(W, H, W / 2 - (fr.x + fr.w / 2), H / 2 - (fr.y + fr.h / 2) + (this.oyPx || 0), W, H);
     const LW = laneW(this.lanes); let cx, span, depth = (this.lanes - 1) * LW + 8;
     const fb = this.focus && this.boats.get(this.focus);
     if (fb) { cx = fb.x; span = this.focusSpan || 26; depth = this.focusDepth || 18; }
@@ -415,12 +429,29 @@ export const SCENE = {
     const vf = THREE.MathUtils.degToRad(cam.fov), hfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.w / H);
     const vfFree = 2 * Math.atan(Math.tan(vf / 2) * fr.h / H), tanH = Math.tan(hfFree / 2);
     const lo = fb && this.focusSpan ? 11 : 26;
-    let want = clamp(Math.max(span / 2 / tanH, depth * Math.sin(ELEV) * .62 / Math.tan(vfFree / 2), lo), lo, 420);   // the usual framing (Ken tuned boat size with it)
-    if (!fb) {   // big fleets: the turned camera sees the pack as a slanted box; back off until every corner (all lanes, hulls + name tags) fits the free area
-      const hz = (this.lanes - 1) * LW / 2 + 1, hx = (maxX - minX) / 2 + BOAT_LEN * BS * .7, mx = (minX + maxX) / 2 - cx, tV = Math.tan(vfFree / 2), tH = tanH;
-      const pts = []; for (const x of [mx - hx, mx + hx]) for (const z of [-hz, hz]) for (const y of [0, 3.6 * BS]) pts.push([x, y, z]);
-      const fits = D => pts.every(([ax, ay, az]) => { const dep = D - (ax * CAM_DIR.x + ay * CAM_DIR.y + az * CAM_DIR.z); return dep > 1 && Math.abs(ax * RX + az * RZ) / dep <= tH && Math.abs(ax * UP.x + ay * UP.y + az * UP.z) / dep <= tV; });
-      if (!fits(want)) { let a = want, b = 600; if (!fits(b)) a = b; else for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (fits(m)) b = m; else a = m; } want = b; }
+    let oyT = 0, want = clamp(Math.max(span / 2 / tanH, depth * Math.sin(ELEV) * .62 / Math.tan(vfFree / 2), lo), lo, 420);   // the usual framing (Ken tuned boat size with it)
+    if (!fb && this.boats.size) {   // frame the boats themselves (hulls + name tags), not the box around all lanes: the camera comes in as close as it can,
+      // so the boats are drawn as big as the screen allows and still nobody is cut off, however many sail
+      const tV = Math.tan(vfFree / 2) * .96, tH = tanH * .95, L = BOAT_LEN * BS * .62, raw = [], tagT = 58 * Math.tan(vf / 2) / (H / 2) * Math.max(.7, H / 1080);   // name tag height above its anchor, in view tangent
+      for (const B of this.boats.values()) { const top = (B.boat.tagY || 3.1) * BS; raw.push([B.x - L, -.4, B.z, 0], [B.x + L, -.4, B.z, 0], [B.x, top, B.z, tagT]); }
+      if (this.box.visible) raw.push([this.box.position.x, 4, this.box.position.z, 0]);
+      let s0 = Infinity, s1 = -Infinity; for (const [x, , z] of raw) { const sx = x * RX + z * RZ; s0 = Math.min(s0, sx); s1 = Math.max(s1, sx); }
+      cx = (s0 + s1) / 2 / (Math.abs(RX) < .2 ? .2 : RX);   // centred left-right on screen
+      const pts = raw.map(([x, y, z, e]) => [x - cx, y, z, e]);
+      // up-down the picture may slide (view offset), so only the height of the group has to fit; oy = where its middle is
+      let oy = 0;
+      const fits = D => {
+        let u0 = Infinity, u1 = -Infinity;
+        for (const [ax, ay, az, e] of pts) {
+          const dep = D - (ax * CAM_DIR.x + ay * CAM_DIR.y + az * CAM_DIR.z); if (dep <= 1 || Math.abs(ax * RX + az * RZ) / dep > tH) return false;
+          const u = (ax * UP.x + ay * UP.y + az * UP.z) / dep; u0 = Math.min(u0, u); u1 = Math.max(u1, u + e);
+        }
+        oy = (u0 + u1) / 2; return u1 - u0 <= 2 * tV;
+      };
+      const lo3 = Math.max(lo, BOAT_LEN * BS * 4.2 / 2 / tanH);   // a small pack is not blown up past a few boat lengths of sea
+      if (fits(lo3)) want = lo3;
+      else { let a = lo3, b = 700; if (!fits(b)) a = b; else for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (fits(m)) b = m; else a = m; } want = b; }
+      fits(want); oyT = clamp(-oy, -tV * .6, tV * .6) / Math.tan(vf / 2) * H / 2;   // pixels to slide the picture so the fleet sits in the middle
     }
     const vw = this.view, rx = RX;   // rx: screen-right is not exactly world x
     if (!fb) {
@@ -438,6 +469,7 @@ export const SCENE = {
       if (vw.manual) vw.x = cx;
     }
     const k = Math.min(1, dt * (this.dragging ? 22 : vw.manual && !fb ? 8 : 1.8));
+    if (vw.manual || fb) oyT = 0; this.oyPx = (this.oyPx || 0) + (oyT - (this.oyPx || 0)) * k;
     this.camD += (want - this.camD) * k;
     if (this.scene.fog) { this.scene.fog.near = Math.max(260, this.camD * 1.1); this.scene.fog.far = this.scene.fog.near + 1140; }   // zoomed far out: keep the boats clear
     this.halfX = want * tanH / rx; this.wpp = this.camD * tanH / rx * 2 / fr.w;   // world x per screen pixel right now

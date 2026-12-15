@@ -14,7 +14,7 @@ import {SCENE} from '../scene/scene.js';
 import {artUrl} from '../scene/art.js';
 import * as E from './engine.js';
 import {kick} from './net.js';
-import {playerCard} from './pcard.js';
+import {playerCard, keepCards} from './pcard.js';
 
 const S = () => G.S, P = () => G.P;
 const NET_LABEL = {online: 'online', connecting: 'connecting', error: 'offline'};
@@ -87,7 +87,7 @@ export const UI = {
     main.disabled = ph === 'countdown';
     const pb = $('#bPause'); pb.classList.toggle('hide', ph !== 'question'); pb.textContent = s.paused ? '▶ ' + t('resume') : '⏸ ' + t('pause');
     $('#bUndo').disabled = !G.undo.length;
-    $('#bMute').textContent = P().mute ? '🔇' : '🔊';
+    $('#bMute').textContent = P().mute ? '🔇' : '🔊'; $('#bMusic').classList.toggle('off', !P().music); $('#bMusic').title = t('music');
     $('#bLang').textContent = getLang() === 'en' ? 'VI' : 'EN';
     $('#bTwo').textContent = '🖥️ ' + t('twoScreens'); $('#bTwo').title = t('twoScreensT');
   },
@@ -111,9 +111,9 @@ export const UI = {
     const box = $('#lbList');
     const sig = list.map(([id, p]) => [id, p.name, p.online, p.bot, p.boat && p.boat.type, this.color(p)].join('~')).join('|') + getLang();
     if (box.querySelector('input') || this._lbSig === sig) return;   // keep the cards still while somebody renames or a click is landing
-    this._lbSig = sig; box.innerHTML = ''; box.classList.toggle('many', list.length > 6);
+    this._lbSig = sig; const cards = keepCards(box, list.map(([id]) => this.card(id, 0, false))); box.innerHTML = ''; box.classList.toggle('many', list.length > 6);
     if (!list.length) box.append(el('div', {class: 'info', text: t('noPlayers')}));
-    for (const [id] of list) box.append(this.card(id, 0, false));
+    box.append(...cards);
   },
   /** click the QR: big view for the back of the class; click again or Esc closes */
   initQrZoom() {
@@ -219,14 +219,14 @@ export const UI = {
     const ids = s.phase === 'lobby' ? laneOrder().map(([id]) => id) : ranking();
     const sig = [s.phase, getLang(), ids.map(id => { const p = s.players[id]; return [id, p.name, p.online, p.bot, p.correct, p.item, p.prog.toFixed(1)].join('~'); }).join('|')].join('#');
     if (body.querySelector('input') || this._plSig === sig) return;   // nothing changed (or somebody is typing): keep the buttons still so clicks land
-    this._plSig = sig; body.innerHTML = '';
+    this._plSig = sig; const old = el('div'); old.append(...body.querySelectorAll('.pcard')); body.innerHTML = '';
     body.append(el('div', {class: 'row'},
       el('button', {class: 'btn', text: '🤖 ' + t('addBots'), onclick: () => E.addBots(2)}),
       el('button', {class: 'btn', text: t('clearBots'), onclick: () => E.clearBots()}),
       el('button', {class: 'btn', text: t('kickOff'), onclick: () => E.kickOffline()})));
     if (!ids.length) body.append(el('div', {class: 'info', text: t('noPlayersT')}));
     const grid = el('div', {class: 'pgrid'}); body.append(grid);
-    ids.forEach((pid, i) => grid.append(this.card(pid, s.phase === 'lobby' ? 0 : i + 1, s.phase !== 'lobby')));
+    grid.append(...keepCards(old, ids.map((pid, i) => this.card(pid, s.phase === 'lobby' ? 0 : i + 1, s.phase !== 'lobby'))));
   },
   /** one player card wired to the engine */
   card(pid, rank, nudge) {
@@ -245,6 +245,7 @@ export const UI = {
     requestAnimationFrame(() => this.timerLoop());
   },
   toggleLang() { P().lang = getLang() === 'en' ? 'vi' : 'en'; setLang(P().lang); saveP(); this._qKey = null; this.renderAll(); },
+  toggleMusic() { P().music = !P().music; AU.init(); AU.setVol(); saveP(); this.renderTop(); },
   toggleMute() { P().mute = !P().mute; AU.setVol(); saveP(); this.renderTop(); },
 };
 export {esc};

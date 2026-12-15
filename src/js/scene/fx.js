@@ -98,7 +98,7 @@ export class Foam {
       const s = f.s0 + (f.s1 - f.s0) * Math.sqrt(k);
       this.q.setFromAxisAngle(this.up, f.rot); this.s.set(s, 1, s); this.v.set(f.x, .045, f.z);
       this.m.compose(this.v, this.q, this.s); this.mesh.setMatrixAt(j, this.m);
-      const a = f.a * (want === this.codeTex ? 1 : .6) * (k < .1 ? k / .1 : 1 - (k - .1) / .9); const cc = f.rgb || WHITE; this.c.setRGB(a * cc[0], a * cc[1], a * cc[2]); this.mesh.setColorAt(j, this.c); j++;
+      const a = f.a * (want === this.codeTex ? 1 : .42) * (k < .1 ? k / .1 : 1 - (k - .1) / .9); const cc = f.rgb || WHITE; this.c.setRGB(a * cc[0], a * cc[1], a * cc[2]); this.mesh.setColorAt(j, this.c); j++;
     }
     this.mesh.count = j; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }

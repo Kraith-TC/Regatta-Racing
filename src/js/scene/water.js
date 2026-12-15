@@ -42,10 +42,13 @@ export function makeSea(normals) {
         vec3 V = normalize(vV);
         float fres = pow(1. - max(dot(n, V), 0.), 3.);
         float dist = length(vV);
-        vec3 water = mix(uShallow, uDeep, clamp(.35 + .45 * (1. - V.y) + n.x * .15, 0., 1.));
+        // clear turquoise close by, deep ocean blue towards the horizon, ripples shade the colour a little
+        float far = smoothstep(60., 520., dist);
+        vec3 water = mix(uShallow, uDeep, clamp(.18 + .5 * (1. - V.y) + .45 * far + n.x * .22, 0., 1.));
+        water *= .9 + .2 * smoothstep(-.25, .25, n.z + n.x);
         vec2 tp = wp * .05; vec3 img = (texture2D(uTex, tp + vec2(uT * .006, uT * .004)).rgb + texture2D(uTex, tp * .43 + vec2(-uT * .004, uT * .005) + .37).rgb) * .5;
         water = mix(water, img * uTexMul, uTexAmt * clamp(1. - dist / 900., .25, 1.));
-        vec3 col = mix(water, uSky, clamp(fres * .85, 0., .7));
+        vec3 col = mix(water, uSky, clamp(fres * .7, 0., .55));
         vec3 R = reflect(-V, n);
         float s = max(dot(R, normalize(uSunDir)), 0.);
         col += uSun * (pow(s, 180.) * 2.2 + pow(s, 24.) * .18) * uGlint;

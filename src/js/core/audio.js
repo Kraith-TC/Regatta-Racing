@@ -4,20 +4,23 @@
    ============================================================ */
 import {IDB} from './storage.js';
 import {SND_CATS} from './config.js';
+import {MUSIC} from './music.js';
 
 export const AU = {
   ctx: null, master: null, bufs: {}, uploads: {}, P: null, amb: null,
-  bind(P) { this.P = P; },
+  bind(P) { this.P = P; MUSIC.bind(this); if (this.ctx) MUSIC.sync(); },
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination); this.setVol();
+      const kick = () => { if (this.ctx.state === 'suspended') this.ctx.resume(); };   // browsers start audio only after a click: any click wakes it
+      addEventListener('pointerdown', kick, true); addEventListener('keydown', kick, true);
     } catch (e) {}
   },
   setVol() {
     if (this.master) this.master.gain.value = (this.P && !this.P.mute) ? this.P.vol / 100 : 0;
-    this.ambient();
+    this.ambient(); MUSIC.sync();
   },
   tone(f, d, type = 'sine', v = .3, f2 = null, delay = 0, out) {
     const c = this.ctx; if (!c) return; const t0 = c.currentTime + delay;
