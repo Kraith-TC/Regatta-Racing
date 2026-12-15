@@ -9,21 +9,21 @@ export const BOAT_COLORS = ['#ff3b4f', '#ffb000', '#2fd06b', '#b36bff', '#ff6fd0
 export const BOAT_TYPES = ['speed', 'cat', 'jetski', 'sail', 'duck'];
 export const ACCENTS = ['#ffffff', '#1b2333', '#ffd23a', '#ff3b4f', '#3db8ff', '#2fd06b', '#b36bff', '#ff8a1a', '#ff6fd0', '#00c2d1', '#c0c7d1', '#8b5a2b'];
 export const PARTS = {
-  bow: ['plain', 'shark', 'dragon', 'ram'],
+  bow: ['plain', 'shark', 'dragon', 'ram', 'unicorn', 'swordfish', 'croc', 'narwhal', 'tiger', 'hammerhead', 'dolphin', 'penguin', 'icebreaker', 'cannon', 'lotus'],
   top: ['none', 'sail', 'canopy', 'spoiler', 'umbrella'],
-  back: ['motor', 'twin', 'fan'],
+  back: ['motor', 'twin', 'fan', 'jet', 'rocket', 'paddle', 'dragontail', 'hover', 'nitro', 'v8', 'eco', 'outboard', 'pedal', 'ice', 'gold'],
   flag: ['star', 'heart', 'bolt', 'smile', 'crown', 'anchor', 'paw', 'music'],
-  hat: ['helmet', 'cap', 'pirate', 'party', 'crown'],
+  hat: ['helmet', 'cap', 'pirate', 'party', 'crown', 'captain', 'grad', 'propeller', 'wizard', 'nonla', 'astronaut', 'dino', 'shark', 'cowboy', 'straw', 'viking'],
   trail: ['white', 'rainbow', 'sparkle'],
 };
 export const FLAG_EMOJI = {star: '⭐', heart: '❤️', bolt: '⚡', smile: '😀', crown: '👑', anchor: '⚓', paw: '🐾', music: '🎵'};
 export const PART_ICON = {
   type: {speed: '🚤', cat: '⛴️', jetski: '🛵', sail: '⛵', duck: '🦆'},
-  bow: {plain: '▫️', shark: '🦈', dragon: '🐉', ram: '🔱'},
+  bow: {plain: '▫️', shark: '🦈', dragon: '🐉', ram: '🔱', unicorn: '🦄', swordfish: '🗡️', croc: '🐊', narwhal: '🦭', tiger: '🐯', hammerhead: '🦈🔨', dolphin: '🐬', penguin: '🐧', icebreaker: '🧊', cannon: '🎉', lotus: '🪷'},
   top: {none: '✖️', sail: '⛵', canopy: '⛱️', spoiler: '🏎️', umbrella: '☂️'},
-  back: {motor: '⚙️', twin: '⚙️⚙️', fan: '🌀'},
+  back: {motor: '⚙️', twin: '⚙️⚙️', fan: '🌀', jet: '✈️', rocket: '🚀', paddle: '☸️', dragontail: '🔥', hover: '💨', nitro: '🧯', v8: '🏎️', eco: '🔋', outboard: '🛥️', pedal: '🚲', ice: '❄️', gold: '🥇'},
   flag: FLAG_EMOJI,
-  hat: {helmet: '⛑️', cap: '🧢', pirate: '🏴‍☠️', party: '🥳', crown: '👑'},
+  hat: {helmet: '⛑️', cap: '🧢', pirate: '🏴‍☠️', party: '🥳', crown: '👑', captain: '⚓', grad: '🎓', propeller: '🚁', wizard: '🧙', nonla: '🌾', astronaut: '👨‍🚀', dino: '🦖', shark: '🦈', cowboy: '🤠', straw: '👒', viking: '🪓'},
   trail: {white: '🌊', rainbow: '🌈', sparkle: '✨'},
 };
 const pick = a => a[Math.random() * a.length | 0];

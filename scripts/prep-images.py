@@ -18,6 +18,13 @@ MAP = {
   # second batch: spiked mine, pieces for the garage, finale pictures, effects
   '6hbcxh': ('icon-mine', 256, 88), 'cvjwio': ('hat-crown', 300, 88), 'te7wlm': ('hat-pirate', 300, 88), 'f7zgxh': ('hat-cap', 300, 88),
   'gm5n97': ('hat-helmet', 300, 88), '3jqlgd': ('back-fan', 420, 88), '6uqlal': ('boom', 512, 85), 'ba11vy': ('rocket-fly', 320, 88),
+  # third batch: 2x2 sheets of four parts each (top-left, top-right, bottom-left, bottom-right)
+  'mw7k1s': ('GRID:hat-wizard,hat-nonla,hat-astronaut,hat-dino', 300, 88), 'qxk26v': ('GRID:hat-shark,hat-cowboy,hat-straw,hat-viking', 300, 88),
+  'ab3z9i': ('GRID:hat-party,hat-captain,hat-grad,hat-propeller', 300, 88),
+  '8xl78h': ('GRID:bow-narwhal,bow-tiger,bow-hammerhead,bow-dolphin', 420, 88), 'hgdrdq': ('GRID:bow-penguin,bow-icebreaker,bow-cannon,bow-lotus', 420, 88),
+  'y7vqpt': ('GRID:bow-ram,bow-unicorn,bow-swordfish,bow-croc', 420, 88),
+  'jdknk3': ('GRID:back-jet,back-rocket,back-paddle,back-dragontail', 420, 88), 'b4trol': ('GRID:back-outboard,back-pedal,back-ice,back-gold', 420, 88),
+  'g9uo5n': ('GRID:back-hover,back-nitro,back-v8,back-eco', 420, 88),
   'uuuhzs': ('trophy', 420, 90), 'dc6goy': ('podium', 640, 88), 'iybmbd': ('MEDALS', 400, 90), 'imvu0z': ('FLAGS', 200, 88),
 }
 def clean_corner(im):
@@ -50,11 +57,39 @@ def trim(im):
 def save(name, im, mx, q, man):
     im.thumbnail((mx, mx), Image.LANCZOS); p = os.path.join(OUT, name + '.webp'); im.save(p, 'WEBP', quality=q, method=6)
     man[name] = [im.size[0], im.size[1]]; print(f'{name:14s} {im.size}  {os.path.getsize(p) // 1024} KB')
+def components(mask):
+    """8-connected components of a boolean mask -> list of (pixel list, bbox)"""
+    h, w = mask.shape; seen = np.zeros_like(mask); out = []
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if seen[y0, x0]: continue
+        st = [(y0, x0)]; seen[y0, x0] = True; px = []
+        while st:
+            y, x = st.pop(); px.append((y, x))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    yy, xx = y + dy, x + dx
+                    if 0 <= yy < h and 0 <= xx < w and mask[yy, xx] and not seen[yy, xx]: seen[yy, xx] = True; st.append((yy, xx))
+        ys = [p[0] for p in px]; xs = [p[1] for p in px]; out.append((px, (min(xs), min(ys), max(xs), max(ys))))
+    return out
+def split_grid(im, names, mx, q, man):
+    """2x2 sheet -> four parts. Drops the grey divider lines some sheets have and the small AI sparkle in the corner."""
+    a = np.array(im); h, w = a.shape[:2]; al = a[..., 3]
+    vline, hline = (al[:, w // 2 - 2:w // 2 + 2] > 10).all(), (al[h // 2 - 2:h // 2 + 2, :] > 10).all()
+    if vline: al[:, w // 2 - 6:w // 2 + 6] = 0
+    if hline: al[h // 2 - 6:h // 2 + 6, :] = 0
+    # the sparkle is translucent and whitish; solid parts of a drawing are not
+    by0, bx0 = int(h * .78), int(w * .78); box = a[by0:, bx0:]
+    spark = (box[..., 3] < 215) & (box[..., :3].min(axis=2) > 120); box[spark, 3] = 0
+    im = Image.fromarray(a)
+    for i, nm in enumerate(names):
+        c, r = i % 2, i // 2
+        save(nm, trim(im.crop((c * w // 2, r * h // 2, (c + 1) * w // 2, (r + 1) * h // 2))), mx, q, man)
 man = json.load(open(os.path.join(OUT, 'manifest.json'))) if os.path.exists(os.path.join(OUT, 'manifest.json')) else {}
 for f in sorted(glob.glob(os.path.join(SRC, '*Gemini_Generated_Image_*.png'))):
     key = next((k for k in MAP if k in os.path.basename(f)), None)
     if not key: print('skip', f); continue
     name, mx, q = MAP[key]; im = Image.open(f).convert('RGBA')
+    if name.startswith('GRID:'): split_grid(im, name[5:].split(','), mx, q, man); continue
     if name in ('trophy', 'podium', 'MEDALS'): im = key_magenta(im)
     if name == 'MEDALS':
         im = clean_corner(im); w, h = im.size
