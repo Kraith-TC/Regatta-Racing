@@ -9,13 +9,17 @@ import {tex, size, ART} from './art.js';
 import {makeBoat, flagMesh} from './boat.js';
 
 /** the TV camera looks at the race from the near side, turned CAM_YAW degrees towards the finish (0 = straight from the side), ELEV_DEG above the water */
-export const CAM_YAW = 44.2, CAM_ELEV = 24.5;
-export const CAM_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - CAM_ELEV), THREE.MathUtils.degToRad(-CAM_YAW));
-/** orientation that makes a plane face the (fixed-direction) camera, +x of the plane = screen right */
-export const FACE_Q = (() => {
+export const CAM_ELEV = 24.5, DEF_YAW = 44;
+export const CAM_DIR = new THREE.Vector3(), FACE_Q = new THREE.Quaternion();   // both are updated in place by setCamYaw()
+export const CAM = {yaw: DEF_YAW};
+/** turn the camera: yaw degrees from the side view towards the finish. FACE_Q = orientation that makes a plane face the camera, +x of the plane = screen right */
+export function setCamYaw(deg) {
+  const yaw = Math.max(0, Math.min(60, +deg || 0)); CAM.yaw = yaw;
+  CAM_DIR.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - CAM_ELEV), THREE.MathUtils.degToRad(-yaw));
   const z = CAM_DIR.clone(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
-  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
-})();
+  FACE_Q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+setCamYaw(DEF_YAW);
 
 /** per hull type: picture, width in world units, bow socket + stern socket, head = [centre x, centre y, width] of the driver's head (fractions of the picture, y from top) */
 const TYPE = {
@@ -64,7 +68,7 @@ const quad = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);   // bottom-cent
 export function makeSpriteBoat(cfg) {
   const T = TYPE[cfg.type] || TYPE.speed, [pw, ph] = size(T.img), W = T.w, H = W * ph / pw;
   const root = new THREE.Group(), body = new THREE.Group(), face = new THREE.Group(); root.add(body); body.add(face);
-  face.quaternion.copy(FACE_Q); face.position.y = -.25;
+  face.quaternion.copy(FACE_Q); face.userData.face = true; face.position.y = -.25;
   const dim = new THREE.Vector3(1, 1, 1);
   const mats = [];
   const mk = (name, w, h, x, y, z, flip = false) => {

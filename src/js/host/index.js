@@ -24,6 +24,7 @@ export function applyPrefs(what = 'all') {
   setLang(P.lang); document.body.dataset.theme = P.theme; applySizes(); AU.setVol();
   if (SCENE.ok && (what === 'all' || what === 'theme') && SCENE.themeName !== P.theme) SCENE.setTheme(P.theme);
   if (SCENE.ok && (what === 'all' || what === 'quality')) SCENE.setAutoQuality(P.quality);
+  if (SCENE.ok && what === 'all') SCENE.setYaw(P.camYaw ?? 44);
   if (what === 'size-live' || what === 'size') { UI._qKey = null; }
   UI._qKey = null; if (SCENE.ok) E.syncScene(); UI.renderAll();
 }
@@ -143,6 +144,7 @@ export async function initHost() {
   AU.bind(P); AU.loadUploads();
   const stage = $('#stage');
   const ok = SCENE.init($('#gl'), {getFree: () => { const r = stage.getBoundingClientRect(); return {x: r.left, y: r.top, w: Math.max(50, r.width), h: Math.max(50, r.height)}; }, tags: $('#tags'), theme: P.theme, quality: P.quality});
+  if (ok) SCENE.setYaw(P.camYaw ?? 44);
   if (!ok) $('#nogl').classList.remove('hide'); else initView(stage); UI.initQrZoom();
   if (ok) SCENE.pace = () => {   // how fast the sea streams past: slow in the lobby, steady while a question is open, fast when the boats boost
     const s = G.S, mv = document.body.classList.contains('moving');

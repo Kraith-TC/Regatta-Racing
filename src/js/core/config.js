@@ -23,7 +23,7 @@ export const ITEMS = {
 export const SND_CATS = ['click', 'join', 'start', 'suspense', 'boost', 'slow', 'item', 'rocket', 'hit', 'mine', 'shield', 'win'];
 
 export const DEF = {
-  lang: 'en', theme: 'day', quality: 'auto',
+  lang: 'en', theme: 'day', quality: 'auto', camYaw: 44,   // camYaw: how far the TV camera is turned from the side view towards the finish (0-60 degrees)
   // play
   qTime: 20, garage: true, boatImg: true, autoNext: false, nextDelay: 6, moveSec: 4.5, stepDist: 20, maxQ: 0, shuffleQ: true,
   finishPct: 75,          // finish line = this % of the distance a perfect, always-fastest boat would cover

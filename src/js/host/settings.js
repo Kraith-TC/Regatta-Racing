@@ -10,6 +10,7 @@ import {$, el, clamp, download, fileToDataURL, mkCode} from '../core/util.js';
 import {t} from '../core/i18n.js';
 import {parseBank, bankToCSV} from '../core/questions.js';
 import {AU} from '../core/audio.js';
+import {SCENE} from '../scene/scene.js';
 import {fbBase, fbHostName} from '../net/firebase-relay.js';
 import {baseUrl} from './ui.js';
 import {LS, IDB} from '../core/storage.js';
@@ -110,9 +111,20 @@ function tabItems(p) {
     fld(`${ITEMS.mine.icon} ${t('mineHit')}`, '', sl('mineHit', 10, 200, 10, '%')),
     fld(`${ITEMS.shield.icon} ${t('shieldQs')}`, '', sl('shieldQs', 1, 10, 1, '')));
 }
+/** camera turn: slider (live) + three presets */
+function camYawCtl() {
+  const box = el('div', {class: 'camyaw'}), apply = (v, live) => { P().camYaw = v; if (SCENE.ok) SCENE.setYaw(v, live); };
+  const r = el('input', {type: 'range', min: 0, max: 60, step: 1}), val = el('span', {class: 'v num'});
+  const show = () => { val.textContent = P().camYaw + '°'; r.value = P().camYaw; };
+  r.oninput = () => { apply(+r.value, true); show(); }; r.onchange = () => { apply(+r.value, false); changed(); };
+  show();
+  const pre = el('div', {class: 'seg'}); for (const [v, l] of [[0, t('camSide')], [44, t('camMid')], [60, t('camDiag')]]) pre.append(el('button', {class: 'btn', text: l, onclick: () => { apply(v, false); show(); changed(); }}));
+  box.append(el('div', {class: 'rng'}, r, val), pre); return box;
+}
 function tabLook(p) {
   p.append(
     fld(t('theme'), '', seg([['day', '🏝️ ' + t('thDay')], ['sunset', '🌅 ' + t('thSunset')], ['night', '🌃 ' + t('thNight')]], P().theme, v => { P().theme = v; changed('theme'); })),
+    fld('🎥 ' + t('camYaw'), t('camYawH'), camYawCtl()),
     fld(t('quality'), '', seg([['auto', t('qAuto')], ['high', t('qHigh')], ['low', t('qLow')]], P().quality, v => { P().quality = v; changed('quality'); })),
     fld('🔍 ' + t('size'), '', el('button', {class: 'btn', text: t('size'), onclick: () => openSize()})),
   );

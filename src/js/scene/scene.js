@@ -10,7 +10,7 @@ import {Sky} from 'three/addons/objects/Sky.js';
 import {waterNormals, softDot} from './textures.js';
 import {makeSea} from './water.js';
 import {BOAT_LEN} from './boat.js';
-import {makeAnyBoat as makeBoat, CAM_DIR, CAM_YAW} from './boat-sprite.js';
+import {makeAnyBoat as makeBoat, CAM_DIR, FACE_Q, CAM, setCamYaw} from './boat-sprite.js';
 import {ART, tex} from './art.js';
 import {boatKey} from '../core/garage.js';
 import {Particles, Foam} from './fx.js';
@@ -22,11 +22,16 @@ export const BS = 1.45;   // boats are drawn this much bigger than their model s
 const GAP0 = 14, GAPX = 20;
 const squeeze = d => d <= GAP0 ? d : GAP0 + GAPX * (1 - Math.exp(-(d - GAP0) / GAPX));
 export const UNIT = 6;   // default world units per step; the real value is SCENE.unit (teacher setting)
-const ELEV = Math.asin(CAM_DIR.y);
+const ELEV = Math.asin(CAM_DIR.y);   // the camera height never changes, only the turn
 // screen-right as a world direction (the camera never rolls): going along the track (+x) moves right, so do the near lanes (+z)
-const RX = CAM_DIR.z / Math.hypot(CAM_DIR.x, CAM_DIR.z), RZ = -CAM_DIR.x / Math.hypot(CAM_DIR.x, CAM_DIR.z);
-const UP = new THREE.Vector3().crossVectors(CAM_DIR, new THREE.Vector3(RX, 0, RZ));   // screen-up as a world direction
-const SUN_TURN = CAM_YAW - 24.2;   // the sun turns with the camera so light and glints look as they did before the camera was turned
+let RX = 1, RZ = 0, SUN_TURN = 0;
+const UP = new THREE.Vector3();   // screen-up as a world direction
+function camVectors() {
+  const h = Math.hypot(CAM_DIR.x, CAM_DIR.z); RX = CAM_DIR.z / h; RZ = -CAM_DIR.x / h;
+  UP.crossVectors(CAM_DIR, new THREE.Vector3(RX, 0, RZ));
+  SUN_TURN = CAM.yaw - 24.2;   // the sun turns with the camera so light and glints look as they did before the camera was turned
+}
+camVectors();
 const themeIsDay = n => n === 'day';
 const THEMES = {
   day: {elev: 38, azi: 205, turb: 1.6, ray: 2.4, mie: .003, mieG: .8, exp: .55, sea: ['#0a6a96', '#1ec8cf', '#9fdcff'], fog: '#bfe3f2', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2},
@@ -72,8 +77,16 @@ export const SCENE = {
     return true;
   },
   /* ---------- look ---------- */
+  /** teacher setting: how far the camera is turned from the side view towards the finish (0-60 degrees) */
+  setYaw(deg, live = false) {   // live = the slider is still moving: skip the (heavier) sky + sun rebuild until it is released
+    if (Math.abs(CAM.yaw - deg) > .01) {
+      setCamYaw(deg); camVectors();
+      for (const B of this.boats.values()) B.boat.root.traverse(o => { if (o.userData.face) o.quaternion.copy(FACE_Q); });
+    }
+    if (!live && this.T && this.skyYaw !== CAM.yaw) { this.skyYaw = CAM.yaw; this.setTheme(this.themeName); }   // sky picture and sun follow the camera
+  },
   setTheme(name) {
-    const T = THEMES[name] || THEMES.day; this.T = T; this.themeName = name;
+    const T = THEMES[name] || THEMES.day; this.T = T; this.themeName = name; this.skyYaw = CAM.yaw;
     const s = this.scene;
     if (this.sky) { s.remove(this.sky); this.sky = null; }
     if (this.dome) { s.remove(this.dome); this.dome = null; }

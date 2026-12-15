@@ -89,3 +89,4 @@ textarea.bank { width: 100%; min-height: 40vh; padding: .7em; border-radius: .5e
 .pcard .pk.armed { background: #e33; color: #fff; min-width: 4em; }
 body.tv .pcard .ptools { display: none; }
 body.tv .pcard .pn { cursor: default; pointer-events: none; }
+.camyaw { display: flex; flex-direction: column; gap: .5em; }
