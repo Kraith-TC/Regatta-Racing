@@ -177,3 +177,9 @@ body.moving #qPanel { transform: translateY(-135%); opacity: 0; pointer-events: 
 #qrZoom #qrBig svg { width: 100%; height: 100%; display: block; }
 #qrZoom .qz-code { font-family: var(--disp); font-size: calc(var(--u) * 84); color: var(--acc); letter-spacing: .12em; -webkit-text-stroke: calc(var(--u) * 3) #000; paint-order: stroke fill; }
 #qrZoom .qz-link { font-size: calc(var(--u) * 22); color: #cfe9ff; word-break: break-all; text-align: center; max-width: 90vw; }
+
+/* account tab */
+.acct { display: grid; gap: .6em; padding: .8em; border-radius: .7em; background: #0a2347; border: .1em solid #ffffff33; margin-bottom: .6em; }
+.acct-st { font-size: 1.1em; font-weight: 700; color: #ffe9a8; } .acct-st.ok { color: #7dffb0; } .acct-st.error { color: #ff9a9a; }
+.acct-h { color: #cfe3ff; }
+.col { display: grid; gap: .4em; } textarea.tin { width: 100%; resize: vertical; font-family: Consolas, monospace; }

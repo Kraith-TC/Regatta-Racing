@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "rooms": { ".read": true, ".write": true },
+    "regatta": {
+      "rooms": { ".read": true, ".write": true },
+      "users": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "settings": {
+            ".validate": "newData.hasChildren(['meta', 'data'])",
+            "meta": {
+              "updatedAt": { ".validate": "newData.val() == now" },
+              "by": { ".validate": "newData.isString() && newData.val().length < 40" },
+              "$other": { ".validate": false }
+            },
+            "data": {
+              "bank": { ".validate": "newData.isString() && newData.val().length < 600000" }
+            },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

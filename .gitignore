@@ -5,3 +5,4 @@ tests/shots/
 .DS_Store
 Thumbs.db
 .env
+firebase/*.log

@@ -13,6 +13,7 @@ import {AU} from '../core/audio.js';
 import {fbBase, fbHostName} from '../net/firebase-relay.js';
 import {baseUrl} from './ui.js';
 import {LS, IDB} from '../core/storage.js';
+import {CLOUD, signIn, signOut, sync, parseFbConfig} from '../net/cloud.js';
 
 const P = () => G.P;
 let TAB = 'play', HOOK = {changed() {}, bank() {}, network() {}, factory() {}};
@@ -50,11 +51,11 @@ function tin(key, ph = '') {
 export function openSettings(tab) { if (tab) TAB = tab; $('#settings').classList.remove('hide'); buildSettings(); }
 export function buildSettings() {
   $('#setTitle').textContent = '⚙️ ' + t('settings');
-  const tabs = [['play', '▶ ' + t('tPlay')], ['q', '📝 ' + t('tQ')], ['items', '🎁 ' + t('tItems')], ['look', '🎨 ' + t('tLook')], ['sound', '🔊 ' + t('tSound')], ['net', '📶 ' + t('tNet')], ['data', '💾 ' + t('tData')]];
+  const tabs = [['play', '▶ ' + t('tPlay')], ['q', '📝 ' + t('tQ')], ['items', '🎁 ' + t('tItems')], ['look', '🎨 ' + t('tLook')], ['sound', '🔊 ' + t('tSound')], ['net', '📶 ' + t('tNet')], ['acct', '👤 ' + t('tAcct')], ['data', '💾 ' + t('tData')]];
   const nav = $('#setTabs'); nav.innerHTML = '';
   for (const [id, label] of tabs) nav.append(el('button', {class: 'btn' + (id === TAB ? ' on' : ''), text: label, onclick: () => { TAB = id; buildSettings(); }}));
   const p = $('#setPane'); p.innerHTML = '';
-  ({play: tabPlay, q: tabQ, items: tabItems, look: tabLook, sound: tabSound, net: tabNet, data: tabData})[TAB](p);
+  ({play: tabPlay, q: tabQ, items: tabItems, look: tabLook, sound: tabSound, net: tabNet, acct: tabAcct, data: tabData})[TAB](p);
 }
 const grp = (title, ...kids) => el('section', {class: 'sgrp'}, el('h3', {text: title}), ...kids);
 function tabPlay(p) {
@@ -132,7 +133,8 @@ function tabSound(p) {
 /** a link that sets Firebase up on any other computer: open it once there (settings are saved per browser) */
 function setupLink() {
   const fb = fbBase(P().fbUrl); if (!fb) return '';
-  const b = baseUrl(); return b ? `${b}?fb=${encodeURIComponent(fbHostName(P().fbUrl))}` : '';
+  const b = baseUrl(); if (!b) return '';
+  return `${b}?fb=${encodeURIComponent(fbHostName(P().fbUrl))}` + (P().fbKey ? `&fbk=${encodeURIComponent(P().fbKey)}` : '') + (P().fbAuthDomain ? `&fba=${encodeURIComponent(P().fbAuthDomain)}` : '');
 }
 function tabNet(p) {
   const copyBtn = el('button', {class: 'btn', text: '📋 ' + t('fbCopy'), onclick: async () => {
@@ -145,6 +147,40 @@ function tabNet(p) {
     fld(t('peerServer'), '', tin('peerServer', 'https://my-peer-server.example.com')),
     fld(t('phoneUrl'), '', tin('phoneUrl', 'https://kraith-tc.github.io/Regatta-Racing/')),
     fld(t('newRoom'), P().room, el('button', {class: 'btn', text: '🔄 ' + t('newRoom'), onclick: () => { P().room = mkCode(5); changed('room'); HOOK.network(); buildSettings(); }})));
+}
+let ACCT_OFF = null;
+/** Google account: sign in, settings saved to the account and loaded on every computer */
+function tabAcct(p) {
+  if (ACCT_OFF) { ACCT_OFF(); ACCT_OFF = null; }
+  const status = el('div', {class: 'acct-st'}), btns = el('div', {class: 'row'});
+  const paint = () => {
+    const u = CLOUD.user, st = CLOUD.state, hh = d => new Date(d).toLocaleTimeString();
+    status.className = 'acct-st ' + st;
+    status.textContent = st === 'ok' && u ? `✓ ${u.name || u.email} (${u.email}) · ${t('acSaved')} ${hh(CLOUD.last)}`
+      : st === 'syncing' ? '⏳ ' + t('acSync') : st === 'error' ? '⚠ ' + t('acErr_' + (CLOUD.msg || 'net')) : st === 'signedout' ? t('acOut') : t('acNo');
+    const b = [];
+    if (u) b.push(el('button', {class: 'btn go', text: '🔄 ' + t('acNow'), onclick: () => sync()}), el('button', {class: 'btn', text: t('acOutBtn'), onclick: () => signOut()}));
+    else if (st !== 'noconfig') b.push(el('button', {class: 'btn go', text: 'G  ' + t('acIn'), onclick: () => signIn()}));
+    btns.replaceChildren(...b);
+  };
+  paint(); ACCT_OFF = CLOUD.sub(() => { if (status.isConnected) paint(); else { ACCT_OFF && ACCT_OFF(); ACCT_OFF = null; } });
+  const paste = el('textarea', {class: 'tin', rows: 4, placeholder: 'const firebaseConfig = {\n  apiKey: "...",\n  authDomain: "...",\n  databaseURL: "https://...firebaseio.com", ...', spellcheck: 'false'});
+  const applyBtn = el('button', {class: 'btn', text: t('acApply'), onclick: () => {
+    const c = parseFbConfig(paste.value); if (!c) { applyBtn.textContent = '⚠ ' + t('acBad'); return; }
+    for (const k of ['fbKey', 'fbAuthDomain', 'fbUrl']) if (c[k]) P()[k] = c[k];
+    changed('net'); HOOK.network(); buildSettings();
+  }});
+  const copyBtn = el('button', {class: 'btn', text: '📋 ' + t('fbCopy'), onclick: async () => {
+    const link = setupLink(); if (!link) { copyBtn.textContent = '⚠ ' + t('fbNone'); return; }
+    try { await navigator.clipboard.writeText(link); copyBtn.textContent = '✓ ' + t('fbCopied'); } catch (e) { window.prompt(t('fbCopy'), link); }
+    setTimeout(() => { copyBtn.textContent = '📋 ' + t('fbCopy'); }, 2500);
+  }});
+  p.append(el('div', {class: 'acct'}, status, btns, el('small', {class: 'acct-h', text: t('acWhat')})),
+    fld(t('acPaste'), t('acPasteH'), el('div', {class: 'col'}, paste, applyBtn)),
+    fld(t('fbUrl'), '', tin('fbUrl', 'https://xxxx-default-rtdb.firebaseio.com')),
+    fld(t('acKey'), t('acKeyH'), tin('fbKey', 'AIza...')),
+    fld(t('acDom'), t('acDomH'), tin('fbAuthDomain', 'xxxx.firebaseapp.com')),
+    fld(t('fbCopy'), t('acCopyH'), copyBtn));
 }
 function tabData(p) {
   const fi = el('input', {type: 'file', accept: '.json', class: 'hide'});

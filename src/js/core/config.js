@@ -40,6 +40,6 @@ export const DEF = {
   // look
   sizes: {ui: 100, q: 100, board: 100, tags: 100},
   // network
-  phoneUrl: '', peerServer: '', fbUrl: '', room: '',
+  phoneUrl: '', peerServer: '', fbUrl: '', fbKey: '', fbAuthDomain: '', room: '',
   howtoSeen: false, bank: SAMPLE_BANK,
 };

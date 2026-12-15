@@ -15,6 +15,7 @@ export const G = {
   BANK: [],
   NET: {peer: null, conns: new Map(), status: 'connecting', retries: 0},
   undo: [],
+  onSaveP: null,   // set by the cloud account: called after every settings save
 };
 export function loadPrefs(saved) {
   saved = saved || {};   // old saves: the banana became the sea mine
@@ -28,7 +29,7 @@ export function freshState() {
   return {phase: 'lobby', players: {}, qi: -1, order: [], hard: false, ans: {}, qStart: 0, qDur: 0, paused: false, pausedLeft: 0,
     F: 20, winner: null, sid: mkCode(8), gen: 0, lastRes: null};
 }
-export function saveP() { LS.set(KEY_P, G.P); }
+export function saveP() { LS.set(KEY_P, G.P); if (G.onSaveP) G.onSaveP(); }
 let _t = 0;
 export function saveS() {
   clearTimeout(_t);
