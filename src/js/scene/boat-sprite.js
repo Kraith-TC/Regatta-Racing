@@ -19,15 +19,26 @@ export const FACE_Q = (() => {
 
 /** per hull type: picture, width in world units, bow socket + stern socket, head = [centre x, centre y, width] of the driver's head (fractions of the picture, y from top) */
 const TYPE = {
-  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48], head: [.45, .10, .20], headBoost: [.51, .165, .15], flag: [.30, .42]},
+  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48], mount: [.15, .52], head: [.45, .10, .20], headBoost: [.51, .165, .15], flag: [.30, .42]},
   cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62], head: [.47, .115, .095], flag: [.27, .52]},
   jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72], head: [.51, .10, .18], flag: [.30, .62]},
   sail: {img: 'boat-sail', w: 6.6, bow: [.66, .93], stern: [.07, .95], head: [.23, .815, .07], flag: [.10, .95]},
   duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82], head: [.31, .345, .17], flag: [.12, .60]},
 };
-const BOW = {shark: 'bow-shark', dragon: 'bow-dragon'}, BACK = {twin: 'back-twin', fan: 'back-fan'}, HAT = {helmet: 'hat-helmet', cap: 'hat-cap', pirate: 'hat-pirate', crown: 'hat-crown'};
-export const SPRITE_PARTS = {bow: ['plain', 'shark', 'dragon'], back: ['motor', 'twin', 'fan'], hat: ['helmet', 'cap', 'pirate', 'crown']};   // what exists as pictures
-
+const names = (kind, list) => Object.fromEntries(list.split(' ').map(k => [k, kind + '-' + k]));
+const BOW = names('bow', 'shark dragon ram unicorn swordfish croc narwhal tiger hammerhead dolphin penguin icebreaker cannon lotus');
+const BACK = names('back', 'twin fan jet rocket paddle dragontail hover nitro v8 eco outboard pedal ice gold');
+const HAT = names('hat', 'helmet cap pirate crown party captain grad propeller wizard nonla astronaut dino shark cowboy straw viking');
+export const SPRITE_PARTS = {bow: ['plain', ...Object.keys(BOW)], back: ['motor', ...Object.keys(BACK)], hat: Object.keys(HAT)};   // what exists as pictures
+/** fit of each part picture. bow: size multiplier. back: [x of the clamp (fraction of the picture width), y of the clamp (from the top), size multiplier]; the clamp goes on the stern socket.
+ *  hat: [width as a multiple of the head width, how far the hat drops over the head (in head widths)] */
+const BOWFIT = {ram: 1.1, swordfish: 1.2, narwhal: 1.1, croc: 1.1, hammerhead: 1.1, dolphin: 1.05, penguin: .95, cannon: .95, lotus: .95, icebreaker: .95};
+const BACKFIT = {twin: [.7, .3, 1], fan: [.7, .3, 1],
+  jet: [.9, .42, 1.1], rocket: [.93, .42, 1.1], paddle: [.93, .42, 1.05], dragontail: [.95, .5, 1.1], hover: [.92, .55, 1], nitro: [.9, .62, 1], v8: [.92, .65, 1], eco: [.93, .68, 1.1],
+  outboard: [.85, .4, .85], pedal: [.9, .45, .95], ice: [.93, .5, 1], gold: [.88, .4, .85]};
+const HATFIT = {helmet: [1.35, .3], cap: [1.35, .3], pirate: [1.35, .3], crown: [1.35, .3],
+  party: [1.1, .2], captain: [1.55, .35], grad: [1.6, .2], propeller: [1.4, .3], wizard: [1.9, .3], nonla: [2.0, .4], astronaut: [1.5, .45], dino: [1.6, .55],
+  shark: [1.6, .55], cowboy: [1.9, .4], straw: [1.9, .4], viking: [1.65, .4]};
 const hex = h => { const c = new THREE.Color(h); const o = {r: 0, g: 0, b: 0}; c.getRGB(o, THREE.SRGBColorSpace); return new THREE.Vector3(o.r, o.g, o.b); };
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const FRAG = `
@@ -63,14 +74,17 @@ export function makeSpriteBoat(cfg) {
   const hull = mk(T.img, W, H, 0, 0, 0);
   const at = ([u, v]) => [(u - .5) * W, (1 - v) * H];   // socket -> plane coordinates
   const parts = [];
-  if (BOW[cfg.bow]) { const [bx, by] = at(T.bow), s = Math.min(W * .3, 1.7), [w, h] = size(BOW[cfg.bow]); parts.push(mk(BOW[cfg.bow], s, s * h / w, bx - s * .35, by - s * .5 * h / w, .02)); }
-  if (BACK[cfg.back]) { const [sx, sy] = at(T.stern), s = Math.min(W * .3, 1.5), [w, h] = size(BACK[cfg.back]); parts.push(mk(BACK[cfg.back], s, s * h / w, sx - s * .1, sy - s * h / w * .7, .02)); }
+  if (BOW[cfg.bow]) { const [bx, by] = at(T.bow), s = Math.min(W * .3, 1.7) * (BOWFIT[cfg.bow] || 1), [w, h] = size(BOW[cfg.bow]); parts.push(mk(BOW[cfg.bow], s, s * h / w, bx - s * .35, by - s * .5 * h / w, .02)); }
+  if (BACK[cfg.back]) {   // the picture's clamp (cu, cv) lands a little inside the hull, on the stern socket
+    const [sx, sy] = at(T.mount || T.stern), [cu, cv, m] = BACKFIT[cfg.back], [w, h] = size(BACK[cfg.back]), s = (m > 1 || cu > .75 ? Math.min(W * .38, 2.1) : Math.min(W * .3, 1.5)) * m, sh = s * h / w;
+    parts.push(mk(BACK[cfg.back], s, sh, sx - (cu - .5) * s + s * .03, sy - (1 - cv) * sh, .03));
+  }
   // hat over the driver's head (it covers the helmet / cap that is drawn on the boat); headBoost = where the head is in the splash picture
   let hat = null;
   const placeHat = ([hu, hv, hw], boost = false) => {   // boost: the numbers are fractions of the splash picture, which is drawn bigger and shifted
-    const [w, h] = size(HAT[cfg.hat]), W2 = boost ? W * 760 / 720 : W, H2 = boost ? H * 460 / 410 : H, hwW = hw * W2, s = hwW * 1.35;
+    const [w, h] = size(HAT[cfg.hat]), W2 = boost ? W * 760 / 720 : W, H2 = boost ? H * 460 / 410 : H, hwW = hw * W2, [hk, hd] = HATFIT[cfg.hat], s = hwW * hk;
     const hx = (hu - .5) * W2 - (boost ? W * .02 : 0), hy = (1 - hv) * H2;
-    hat.scale.set(s, s * h / w, 1); hat.position.set(hx, hy - .3 * hwW, .05);
+    hat.scale.set(s, s * h / w, 1); hat.position.set(hx, hy - hd * hwW, .05);
   };
   if (HAT[cfg.hat] && T.head) { hat = mk(HAT[cfg.hat], 1, 1, 0, 0, .05); parts.push(hat); placeHat(T.head); }
   // flag on a short pole at the stern: a picture when we have it, else the waving cloth

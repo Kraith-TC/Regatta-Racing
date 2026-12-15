@@ -146,5 +146,149 @@
  "back-fan": [
   420,
   413
+ ],
+ "hat-wizard": [
+  300,
+  226
+ ],
+ "hat-nonla": [
+  300,
+  252
+ ],
+ "hat-astronaut": [
+  249,
+  300
+ ],
+ "hat-dino": [
+  256,
+  300
+ ],
+ "hat-shark": [
+  233,
+  300
+ ],
+ "hat-cowboy": [
+  300,
+  168
+ ],
+ "hat-straw": [
+  300,
+  171
+ ],
+ "hat-viking": [
+  300,
+  223
+ ],
+ "bow-narwhal": [
+  418,
+  267
+ ],
+ "bow-tiger": [
+  355,
+  264
+ ],
+ "bow-hammerhead": [
+  382,
+  257
+ ],
+ "bow-dolphin": [
+  373,
+  266
+ ],
+ "back-jet": [
+  420,
+  217
+ ],
+ "back-rocket": [
+  415,
+  218
+ ],
+ "back-paddle": [
+  399,
+  316
+ ],
+ "back-dragontail": [
+  416,
+  195
+ ],
+ "bow-penguin": [
+  392,
+  246
+ ],
+ "bow-icebreaker": [
+  375,
+  276
+ ],
+ "bow-cannon": [
+  406,
+  267
+ ],
+ "bow-lotus": [
+  365,
+  277
+ ],
+ "bow-ram": [
+  416,
+  237
+ ],
+ "bow-unicorn": [
+  353,
+  340
+ ],
+ "bow-swordfish": [
+  420,
+  279
+ ],
+ "bow-croc": [
+  412,
+  240
+ ],
+ "hat-party": [
+  174,
+  300
+ ],
+ "hat-captain": [
+  300,
+  199
+ ],
+ "hat-grad": [
+  300,
+  176
+ ],
+ "hat-propeller": [
+  300,
+  242
+ ],
+ "back-outboard": [
+  333,
+  415
+ ],
+ "back-pedal": [
+  356,
+  314
+ ],
+ "back-ice": [
+  401,
+  278
+ ],
+ "back-gold": [
+  362,
+  413
+ ],
+ "back-hover": [
+  420,
+  370
+ ],
+ "back-nitro": [
+  420,
+  303
+ ],
+ "back-v8": [
+  420,
+  312
+ ],
+ "back-eco": [
+  420,
+  199
  ]
 }
