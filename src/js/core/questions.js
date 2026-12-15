@@ -1,7 +1,10 @@
 /* ============================================================
    QUESTION BANK: same CSV format as Answer Clash
    question,correct,wrong1,wrong2,wrong3,hard
-   - no wrong options  -> students type the answer (alternatives split by "/")
+   - multiple choice  -> correct + 1-3 wrong answers
+   - true / false     -> correct = True or False, wrong1 = the other (kept in True, False order)
+   - fill in the gap  -> no wrong options: students type the answer (alternatives split by "/");
+                         a hint like "h___" in the question lets them type the whole word or only the rest
    - hard column x/1/yes/hard/khó -> hard question (item box)
    Also accepts tab / pipe / semicolon separated text and a JSON array.
    ============================================================ */
@@ -32,6 +35,16 @@ export function typedOk(q, text) {
   if (ans.includes(x)) return true;
   const hs = [...String(q.q || '').toLowerCase().matchAll(/([a-z]{1,4})\s*(?:(?:[-–_.*]\s*){2,}|…+)/g)].map(m => m[1]);
   return ans.some(a => hs.some(h => a.length > h.length && a.startsWith(h) && a.slice(h.length) === x));
+}
+const TF_T = /^(true|t|yes|right|correct|đúng|dung)$/i, TF_F = /^(false|f|no|wrong|incorrect|sai)$/i;
+/** Answer order for one question: shuffled, but a true/false question always shows True first, then False. */
+export function optOrder(q, shuffle) {
+  const ix = q.opts.map((_, i) => i);
+  if (q.opts.length === 2) {
+    const t = q.opts.findIndex(o => TF_T.test(String(o).trim())), f = q.opts.findIndex(o => TF_F.test(String(o).trim()));
+    if (t >= 0 && f >= 0 && t !== f) return [t, f];
+  }
+  return shuffle(ix);
 }
 export function parseBank(text) {
   const qs = [], errs = [];

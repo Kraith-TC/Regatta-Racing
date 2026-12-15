@@ -1,21 +1,25 @@
 question,correct,wrong1,wrong2,wrong3,hard
+# 1) MULTIPLE CHOICE: correct answer + 1-3 wrong answers
 She ___ to school every day.,goes,go,going,gone,
 They ___ football yesterday.,played,play,plays,playing,
 I have lived here ___ 2019.,since,for,from,at,
 "Opposite of ""cheap""",expensive,cheaper,free,small,
 "If it rains, we ___ at home.",will stay,stayed,would stay,staying,x
-"""Huge"" means very ___.",big,small,old,fast,
 He is ___ than his brother.,taller,tallest,more tall,tall,
-Where ___ you born?,were,was,did,are,
-Choose the correct spelling.,beautiful,beautifull,beatiful,beautyful,
 We ___ dinner when the phone rang.,were having,had,have,are having,x
-"Plural of ""child""",children,childs,childes,childrens,
 A person who flies a plane is a ___.,pilot,driver,sailor,captain,
-I'm not used to ___ up early.,getting,get,got,to get,x
-"""Rarely"" is closest to ___.",not often,always,quickly,loudly,x
-She asked me where I ___.,lived,live,living,do live,
+Where ___ you born?,were,was,did,are,
 There isn't ___ milk left.,any,some,many,a,
-The film was so ___ that I fell asleep.,boring,bored,bore,bores,
-You ___ wear a seatbelt. It's the law.,must,might,could,would,
-"Past tense of ""catch""",caught,catched,cought,catch,
-He has ___ finished his homework.,already,yet,still,ever,x
+# 2) TRUE / FALSE: correct = True or False and wrong1 = the other one
+The sun rises in the west.,False,True,,,
+"""Huge"" means very big.",True,False,,,
+"The past tense of ""catch"" is ""catched"".",False,True,,,
+"""Rarely"" means ""not often"".",True,False,,,x
+Penguins can fly.,False,True,,,
+# 3) FILL IN THE GAP: leave wrong1-3 empty and students type the answer (use / for more than one right answer)
+She ___ (go) to school every day.,goes,,,,
+Yesterday we ___ (buy) a new car.,bought,,,,
+I'm h___. Can I have a sandwich?,hungry,,,,
+My favourite c___ is blue.,colour / color,,,,
+"Plural of ""child"": ___",children,,,,
+I'm not used to ___ (get) up early.,getting,,,,x

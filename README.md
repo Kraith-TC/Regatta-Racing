@@ -33,18 +33,18 @@ Phím tắt trên TV: `Space` = bước tiếp, `P` tạm dừng, `U` hoàn tác
 
 ## Câu hỏi
 
-Cùng định dạng CSV với Answer Clash (Cài đặt → Câu hỏi → Nhập CSV):
+Cùng định dạng CSV với Class Fighter / Answer Clash (Cài đặt → Câu hỏi → Nhập CSV, hoặc **Tải file CSV mẫu**). Cột: `question,correct,wrong1,wrong2,wrong3,hard`. Có 3 loại câu:
 
-```csv
-question,correct,wrong1,wrong2,wrong3,hard
-She ___ to school every day.,goes,go,going,gone,
-"If it rains, we ___ at home.",will stay,stayed,would stay,staying,x
-What colour is the sky?,blue / light blue
-```
+| Loại | Cách ghi | Ví dụ |
+|---|---|---|
+| Trắc nghiệm | `correct` = đáp án đúng, `wrong1-3` = 1 đến 3 đáp án sai | `She ___ to school every day.,goes,go,going,gone,` |
+| Đúng / sai | `correct` = `True` hoặc `False`, `wrong1` = cái còn lại, `wrong2-3` trống. Luôn hiện True trước, False sau | `The sun rises in the west.,False,True,,,` |
+| Điền từ | Câu có chỗ trống `___`, `correct` = từ cần điền, `wrong1-3` trống → học sinh gõ. Nhiều đáp án đúng ngăn bằng `/`. Nếu câu gợi ý chữ đầu (`h___`) thì gõ cả từ hay chỉ phần còn thiếu đều đúng | `I'm h___. Can I have a sandwich?,hungry,,,,` |
 
-- `hard` = `x` → câu khó → hộp vật phẩm.
-- Không có đáp án sai → học sinh gõ đáp án (nhiều đáp án đúng ngăn bằng `/`).
-- File mẫu: [`data/questions-sample.csv`](data/questions-sample.csv).
+- `hard` = `x` → câu khó → hộp vật phẩm (dùng được cho cả 3 loại).
+- Câu có dấu phẩy hoặc ngoặc kép thì bọc trong `"..."`, ngoặc kép bên trong ghi `""`.
+- Dòng bắt đầu bằng `#` là ghi chú, game bỏ qua.
+- File mẫu: [`data/questions-sample.csv`](data/questions-sample.csv) (đủ 3 loại).
 
 ## Mạng
 

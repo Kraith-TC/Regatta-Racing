@@ -2,12 +2,24 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {parseBank, bankToCSV, typedOk} from '../src/js/core/questions.js';
+import {parseBank, bankToCSV, typedOk, optOrder} from '../src/js/core/questions.js';
 
 test('sample bank parses with hard questions', () => {
   const {qs, errs} = parseBank(readFileSync(new URL('../data/questions-sample.csv', import.meta.url), 'utf8'));
   assert.equal(errs.length, 0); assert.ok(qs.length >= 20); assert.ok(qs.some(q => q.hard));
   assert.equal(qs[0].opts[0], 'goes');
+  const tf = qs.filter(q => q.opts.length === 2 && !q.typed), gap = qs.filter(q => q.typed);
+  assert.ok(tf.length >= 4 && gap.length >= 4, 'sample has true/false and fill-in-the-gap rows');
+  const sun = qs.find(q => /sun rises/.test(q.q)); assert.deepEqual(sun.opts, ['False', 'True']);
+  const h = qs.find(q => /^I'm h___/.test(q.q)); assert.ok(typedOk(h, 'hungry') && typedOk(h, 'ungry') && !typedOk(h, 'happy'));
+  const c = qs.find(q => /c___ is blue/.test(q.q)); assert.ok(typedOk(c, 'color') && typedOk(c, 'Colour'));
+});
+test('true/false keeps True first, other questions shuffle', () => {
+  const rev = a => a.slice().reverse();
+  assert.deepEqual(optOrder({opts: ['False', 'True']}, rev), [1, 0]);
+  assert.deepEqual(optOrder({opts: ['True', 'False']}, rev), [0, 1]);
+  assert.deepEqual(optOrder({opts: ['Sai', 'Đúng']}, rev), [1, 0]);
+  assert.deepEqual(optOrder({opts: ['a', 'b']}, rev), [1, 0]);
 });
 test('quoted commas and doubled quotes', () => {
   const {qs} = parseBank('question,correct,wrong1,wrong2,wrong3,hard\n"If it rains, we ___ at home.",will stay,stayed,would stay,staying,x\n"Opposite of ""cheap""",expensive,cheaper,free,small,');
