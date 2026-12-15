@@ -38,6 +38,14 @@ try {
   const order = await ctl.evaluate(() => [...document.querySelectorAll('#ctPl .plr .ans')].map(e => e.textContent.match(/· ([\d.]+)s/)).filter(Boolean).map(m => +m[1]));
   assert.deepEqual(order, [...order].sort((x, y) => x - y), 'answers listed fastest first: ' + order);
   await ctl.click('#ctAuto'); await tv.waitForFunction(() => window.__AR.G.P.autoNext === true);
+  // toolbar like the host header: sound toggles on the TV, players window, Remove bots
+  await ctl.click('#ctMute'); await tv.waitForFunction(() => window.__AR.G.P.mute === true);
+  await ctl.waitForFunction(() => document.querySelector('#ctMute').textContent === '🔇');
+  await ctl.click('#ctMute'); await tv.waitForFunction(() => window.__AR.G.P.mute === false);
+  for (const id of ['#ctGo', '#ctUndo', '#ctPlayers', '#ctAcct', '#ctHow', '#ctSize', '#ctFull', '#ctNew', '#ctEnd', '#ctOpen']) assert.ok(await ctl.isVisible(id), id + ' visible');
+  await ctl.click('#ctPlayers'); await ctl.waitForSelector('#plBody .pcard'); await ctl.click('#players [data-close]');
+  await ctl.click('#ctNoBots'); await tv.waitForFunction(() => Object.keys(window.__AR.G.S.players).length === 0);
+  await ctl.waitForFunction(() => document.querySelector('#ctNoBots').disabled);
   // live setting: theme + language change from the teacher tab reach the TV
   await ctl.click('#ctSet'); await ctl.click('#setTabs .btn:nth-child(4)'); await ctl.click('#setPane .seg .btn:nth-child(3)');
   await tv.waitForFunction(() => document.body.dataset.theme === 'night');

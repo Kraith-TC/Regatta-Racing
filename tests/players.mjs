@@ -48,7 +48,7 @@ try {
   await tv.click('#players [data-close]');
   // play a question, then End: finale -> podium -> next press returns to the lobby with the same players
   await ctl.click('#ctMain'); await tv.waitForFunction(() => window.__AR.G.S.phase === 'question');
-  await ctl.click('#ctEnd'); await tv.waitForFunction(() => window.__AR.G.S.phase === 'end');
+  await ctl.click('#ctEnd'); await ctl.click('#cfYes'); await tv.waitForFunction(() => window.__AR.G.S.phase === 'end');
   await ctl.waitForFunction(() => document.querySelector('#ctMain').textContent.includes('⏭'));
   await ctl.click('#ctMain'); await tv.waitForSelector('#winner:not(.hide)');
   await ctl.waitForFunction(() => /🔁/.test(document.querySelector('#ctMain').textContent));

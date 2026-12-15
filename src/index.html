@@ -84,14 +84,27 @@
 <!-- ======================= TEACHER TAB (?ctl=1) ======================= -->
 <div id="ctl" class="hide">
   <header class="ct-top"><b>⛵ <span id="ctTitle"></span></b><span id="ctTv" class="chip"></span><div class="sp"></div>
-    <button id="ctOpen" class="btn"></button><button id="ctSet" class="btn ic">⚙️</button><button id="ctLang" class="btn ic">VI</button></header>
+    <div class="tools tch ct-tools">
+      <button id="ctGo" class="btn big go"></button>
+      <button id="ctUndo" class="btn ic" title="Undo">↩️</button>
+      <button id="ctPlayers" class="btn ic" title="Sailors">👥</button>
+      <button id="ctSet" class="btn ic" title="Settings">⚙️</button>
+      <button id="ctAcct" class="btn ic" title="Account">👤</button>
+      <button id="ctHow" class="btn ic" title="How to play">❓</button>
+      <button id="ctSize" class="btn ic" title="Display size">🔍</button>
+      <button id="ctMute" class="btn ic" title="Sound">🔊</button>
+      <button id="ctLang" class="btn ic">VI</button>
+      <button id="ctOpen" class="btn"></button>
+      <button id="ctFull" class="btn ic" title="Fullscreen">⛶</button>
+      <button id="ctNew" class="btn ic" title="New race">🆕</button>
+      <button id="ctEnd" class="btn ic" title="End race">🏁</button>
+    </div></header>
   <div class="ct-main">
     <section class="ct-q panel"><div id="ctQn" class="num"></div><div id="ctQt"></div><div id="ctAns"></div><div id="ctOpts"></div><div id="ctAnswered" class="num"></div></section>
     <section class="ct-btns">
       <button id="ctMain" class="btn big go xl"></button>
       <button id="ctPause" class="btn big"></button>
-      <button id="ctUndo" class="btn big">↩️</button><button id="ctNew" class="btn big">🆕</button><button id="ctEnd" class="btn big">🏁</button>
-      <button id="ctBots" class="btn big"></button><button id="ctAuto" class="btn sm"></button>
+      <button id="ctBots" class="btn big"></button><button id="ctNoBots" class="btn big"></button><button id="ctAuto" class="btn sm"></button>
     </section>
     <section class="ct-pl panel"><div id="ctPl"></div></section>
   </div>

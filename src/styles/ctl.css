@@ -26,3 +26,9 @@ body[data-mode="ctl"] { background: linear-gradient(160deg, #0b2c48, #061624); }
 #ctPl { display: grid; grid-template-columns: repeat(auto-fill, minmax(26em, 1fr)); gap: .4em; align-content: start; }
 #ctPl .plr { grid-template-columns: 1.3em 1fr auto auto; }
 #ctPl .plr .row { display: flex; gap: .3em; flex-wrap: nowrap; }
+/* toolbar: the same buttons as the one-screen host header */
+.ct-top { flex-wrap: wrap; row-gap: .4em; }
+.ct-tools { font-size: .78em; align-items: center; }
+.ct-tools .btn.ic { min-width: calc(var(--u) * 58 * var(--su)); }
+.ct-tools #ctGo { min-width: 6.5em; }
+.ct-btns #ctNoBots:disabled { opacity: .45; }
