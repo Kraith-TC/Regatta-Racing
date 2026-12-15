@@ -13,7 +13,7 @@ import {URLP, phonePeer, phoneConnect} from '../net/transport.js';
 const ROOM = (URLP.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const KEY = GAME + '_phone_' + ROOM;
 const BKEY = GAME + '_boat';
-const PH = {boat: null, taken: [], garage: true, peer: null, conn: null, pid: null, name: '', color: '#3db8ff', rank: 0, of: 0, q: null, deadline: 0, dur: 1, locked: false, paused: false, item: null, kicked: false, ctx: null};
+const PH = {dirty: false, dirtyAt: 0, sentAt: 0, bseq: 0, boat: null, taken: [], garage: true, peer: null, conn: null, pid: null, name: '', color: '#3db8ff', rank: 0, of: 0, q: null, deadline: 0, dur: 1, locked: false, paused: false, item: null, kicked: false, ctx: null};
 const SCR = ['phConnect', 'phJoin', 'phWait', 'phQ', 'phRes', 'phEnd'];
 function show(id) { SCR.forEach(s => $('#' + s).classList.toggle('hide', s !== id)); $('#phItem').classList.toggle('hide', !PH.pid || id === 'phJoin' || id === 'phConnect' || id === 'phEnd'); }
 function snd(kind) {
@@ -33,7 +33,13 @@ function top() {
   $('#phName').textContent = PH.name || 'Answer Regatta';
   $('#phRank').textContent = PH.rank ? `#${PH.rank}/${PH.of}` : '';
 }
-function me(m) { if (m.boat) { PH.boat = m.boat; LS.set(BKEY, m.boat); } if (m.taken) PH.taken = m.taken; if ('garage' in m) PH.garage = m.garage; if ('art' in m) ART.img = m.art; if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('mates' in m) PH.mates = m.mates || []; if ('item' in m) setItem(m.item); top(); }
+/** a boat pick the host has not confirmed yet (it may be lost while the connection is down): the host's older copy must not overwrite it */
+const pending = () => PH.dirty && Date.now() - PH.dirtyAt < 30000;
+function sendBoat() { PH.dirty = true; PH.dirtyAt = PH.sentAt = Date.now(); PH.bseq++; send({t: 'boat', boat: PH.boat, seq: PH.bseq}); }
+function me(m) {
+  if (m.boat && !pending()) { PH.boat = m.boat; LS.set(BKEY, m.boat); }
+  else if (m.boat && Date.now() - PH.sentAt > 3000 && JSON.stringify(m.boat) !== JSON.stringify(PH.boat)) sendBoat();   // the host still has the old boat: our pick was lost, send it again
+  if (m.taken) PH.taken = m.taken; if ('garage' in m) PH.garage = m.garage; if ('art' in m) ART.img = m.art; if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('mates' in m) PH.mates = m.mates || []; if ('item' in m) setItem(m.item); top(); }
 function setItem(it) {
   const had = PH.item; PH.item = it || null;
   const b = $('#phItem'); b.classList.toggle('none', !PH.item);
@@ -103,7 +109,12 @@ function onMsg(m) {
       break;
     }
     case 'reset': $('#phChoice').classList.add('hide'); LS.del(KEY); Object.assign(PH, {pid: null, name: '', rank: 0, q: null}); setItem(null); $('#phNameIn').value = ''; show('phJoin'); top(); break;
-    case 'welcome': PH.pid = m.pid; me(m); GV.update(m.boat, m.taken); LS.set(KEY, {pid: PH.pid, name: PH.name, sid: m.sid}); wait(m.phase === 'lobby'); break;
+    case 'welcome': {
+      PH.pid = m.pid;
+      if (m.phase !== 'lobby' || m.bseq === PH.bseq) PH.dirty = false;   // confirmed, or the garage is closed now: the host's boat is the truth
+      const keep = pending();
+      if (keep && m.bseq === undefined) sendBoat();   // reconnected with a pick the host never got: send it again
+      me(m); GV.update(keep ? null : m.boat, m.taken); LS.set(KEY, {pid: PH.pid, name: PH.name, sid: m.sid}); wait(m.phase === 'lobby'); break; }
     case 'wait': me(m); wait(m.lobby); break;
     case 'q': me(m); PH.kept = false; $('#phChoice').classList.add('hide'); question(m); break;
     case 'ack': $('#phQm').textContent = '✔ ' + t('pSent'); setTimeout(choose, 350); break;
@@ -202,7 +213,7 @@ export function initPhone() {
     send({t: 'join', pid: PH.pid, name: n, boat: LS.get(BKEY, null)});
   };
   $('#phNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#phGo').click(); });
-  $('#phGar').onclick = () => { snd('tap'); GV.open(PH.boat, PH.taken, cfg => { PH.boat = cfg; LS.set(BKEY, cfg); send({t: 'boat', boat: cfg}); }); };
+  $('#phGar').onclick = () => { snd('tap'); GV.open(PH.boat, PH.taken, cfg => { PH.boat = cfg; LS.set(BKEY, cfg); sendBoat(); }); };
   $('#gvDone').onclick = () => GV.close();
   $('#gvDice').onclick = () => GV.dice();
   $('#pcUse').onclick = () => { $('#phChoice').classList.add('hide'); useItem(); };
