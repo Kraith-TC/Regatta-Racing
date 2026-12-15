@@ -6,10 +6,10 @@ import SAMPLE_BANK from '../../../data/questions-sample.csv';
 export const GAME = 'answerregatta';
 export const GAME_NAME = 'Answer Regatta';
 export const ID_PREFIX = 'answerregatta-v1-';   // PeerJS id = prefix + room code
-export const MAX_PLAYERS = 15;
+export const MAX_PLAYERS = Infinity;   // no cap: as many phones as scan in (the race view packs the lanes)
 export { SAMPLE_BANK };
 
-/** One colour per lane (max 15), picked to stay distinct on blue water. */
+/** Boat colours, picked to stay distinct on blue water (after 15 boats colours repeat). */
 export {BOAT_COLORS} from './garage.js';
 export const AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐵', '🐰', '🐨', '🐧', '🦄', '🐙', '🦖', '🐳', '🦉', '🐢', '🦈', '🐬', '🦀', '🐶', '🐱'];
 

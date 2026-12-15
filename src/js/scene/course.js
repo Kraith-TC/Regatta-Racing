@@ -7,6 +7,8 @@ import {bannerTexture} from './textures.js';
 import {ART, tex, size} from './art.js';
 
 export const LANE_W = 5.2;
+/** lane width for n boats: big classes get narrower lanes so the whole fleet still fits on the TV */
+export const laneW = n => n <= 12 ? LANE_W : Math.max(2.8, LANE_W * Math.sqrt(12 / n));
 
 function gate(word, span, color) {
   const g = new THREE.Group();
@@ -58,7 +60,7 @@ export class Course {
     lanes = Math.max(2, lanes);
     const key = lanes + ':' + finishX.toFixed(1) + ART.img; if (key === this.key) return; this.key = key;
     this.group.clear();
-    const span = (lanes - 1) * LANE_W + 7; this.span = span; this.finishX = finishX;
+    const LW = laneW(lanes), span = (lanes - 1) * LW + 7; this.span = span; this.finishX = finishX;
     const st = gate('START', span, '#3dff8b'); st.position.x = -4; this.group.add(st);
     const fi = gate('FINISH', span, '#ffd23a'); fi.position.x = finishX; this.group.add(fi);
     // checkered line on the water at the finish
@@ -74,7 +76,7 @@ export class Course {
     const m = new THREE.InstancedMesh(geo, mat, rows * cols); const M = new THREE.Matrix4(), C = new THREE.Color();
     let k = 0;
     for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) {
-      const z = (r - (lanes) / 2) * LANE_W, x = -2 + (i - 1) * step;
+      const z = (r - (lanes) / 2) * LW, x = -2 + (i - 1) * step;
       M.makeTranslation(x, .05, z); m.setMatrixAt(k, M);
       const edge = r === 0 || r === rows - 1; C.set(edge ? (i % 2 ? '#ff3b4f' : '#ffffff') : (i % 2 ? '#ffd23a' : '#ffffff')); m.setColorAt(k, C); k++;
     }

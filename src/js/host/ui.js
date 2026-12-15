@@ -107,7 +107,7 @@ export const UI = {
     $('#bBots').textContent = '🤖 ' + t('addBots'); $('#bNoBots').textContent = t('clearBots');
     $('#bNoBots').classList.toggle('hide', !Object.values(S().players).some(p => p.bot));
     const list = laneOrder();
-    $('#lbPh').textContent = `${t('players')}: ${list.length}/15`;
+    $('#lbPh').textContent = `${t('players')}: ${list.length}`;
     const box = $('#lbList');
     const sig = list.map(([id, p]) => [id, p.name, p.online, p.bot, p.boat && p.boat.type, this.color(p)].join('~')).join('|') + getLang();
     if (box.querySelector('input') || this._lbSig === sig) return;   // keep the cards still while somebody renames or a click is landing

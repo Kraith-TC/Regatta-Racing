@@ -113,7 +113,7 @@ function onMsg(m) {
     case 'item': if ('mates' in m) PH.mates = m.mates || []; setItem(m.item); break;
     case 'hit': vib([200, 80, 200]); snd('bad'); break;
     case 'end': me(m); end(m); break;
-    case 'full': show('phConnect'); $('.spin').classList.add('hide'); $('#phConnMsg').textContent = 'The race is full (15 boats).'; break;
+    case 'full': show('phConnect'); $('.spin').classList.add('hide'); $('#phConnMsg').textContent = 'The race is full.'; break;
     case 'kicked': PH.kicked = true; LS.del(KEY); show('phConnect'); $('.spin').classList.add('hide'); $('#phConnMsg').textContent = t('pKicked'); break;
   }
 }

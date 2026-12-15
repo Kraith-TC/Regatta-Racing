@@ -8,7 +8,9 @@ import * as THREE from 'three';
 import {tex, size, ART} from './art.js';
 import {makeBoat, flagMesh} from './boat.js';
 
-export const CAM_DIR = new THREE.Vector3(-.45, .5, 1).normalize();
+/** the TV camera looks at the race from the near side, turned CAM_YAW degrees towards the finish (0 = straight from the side), ELEV_DEG above the water */
+export const CAM_YAW = 44.2, CAM_ELEV = 24.5;
+export const CAM_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - CAM_ELEV), THREE.MathUtils.degToRad(-CAM_YAW));
 /** orientation that makes a plane face the (fixed-direction) camera, +x of the plane = screen right */
 export const FACE_Q = (() => {
   const z = CAM_DIR.clone(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);

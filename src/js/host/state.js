@@ -50,7 +50,7 @@ export const players = () => Object.entries(G.S.players);
 export function laneOrder() { return players().sort((a, b) => a[1].lane - b[1].lane); }
 export function freeLane() {
   const used = new Set(Object.values(G.S.players).map(p => p.lane));
-  for (let i = 0; i < MAX_PLAYERS; i++) if (!used.has(i)) return i;
+  for (let i = 0; i < MAX_PLAYERS; i++) if (!used.has(i)) return i;   // always ends: fewer players than lanes tried
   return -1;
 }
 /** ranking: furthest first; ties -> more correct answers -> lower lane */
