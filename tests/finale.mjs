@@ -25,10 +25,12 @@ if (!await pg.evaluate(() => document.body.classList.contains('moving'))) fail('
 await pg.screenshot({path: join(out, 'finale-moving.png')});
 await pg.waitForTimeout(2600);
 if (await pg.evaluate(() => document.body.classList.contains('moving'))) fail('question panel still hidden after the run');
-await pg.evaluate(() => { const {G, E} = window.__AR; Object.values(G.S.players).forEach((p, i) => { p.prog = 8 - i * .4; p.correct = 6 - (i >> 1); }); E.endGame(); });
+await pg.evaluate(() => { const {G, E} = window.__AR; Object.values(G.S.players).forEach((p, i) => { p.prog = 8 - i * .4; p.correct = 6 - (i >> 1); }); window.__t0 = performance.now(); new MutationObserver((m, o) => { if (!document.querySelector('#winner').classList.contains('hide')) { window.__tW = performance.now() - window.__t0; o.disconnect(); } }).observe(document.querySelector('#winner'), {attributes: true}); E.endGame(); });
 await pg.waitForTimeout(2500); await pg.screenshot({path: join(out, 'finale-run.png')});
-await pg.waitForTimeout(9000); await pg.screenshot({path: join(out, 'finale-zoom.png')});
+await pg.waitForTimeout(1800); await pg.screenshot({path: join(out, 'finale-zoom.png')});
 await pg.waitForFunction(() => !document.querySelector('#winner').classList.contains('hide'), null, {timeout: 12000});
+const wait = Math.round(await pg.evaluate(() => window.__tW)); console.log('podium after', wait, 'ms');
+if (wait > 8000) fail('podium takes too long: ' + wait + ' ms');
 await pg.waitForTimeout(1600); await pg.screenshot({path: join(out, 'finale-podium.png')});
 const sc = await pg.evaluate(() => document.documentElement.scrollHeight > innerHeight);
 if (sc) fail('podium scrolls');

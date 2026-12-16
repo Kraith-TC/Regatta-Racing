@@ -157,18 +157,45 @@ export const UI = {
     const s = S(), r = (s.lastRes && s.lastRes.right) || [];
     r.slice(0, 3).forEach((pid, i) => { const p = s.players[pid]; if (p) setTimeout(() => this.feed(`${['🥇', '🥈', '🥉'][i]} ${p.name}${i === 0 ? ' · ' + t('fastest') : ''}`, this.color(p)), 300 + i * 250); });
   },
+  /* leaderboard rows are kept per sailor (never rebuilt, so names don't blink); when somebody moves up the row
+     slides into its new place (FLIP), flashes in the boat colour and shows ▲ + places gained */
+  _bd: new Map(), _bdRank: new Map(),
   renderBoard() {
     const s = S(), r = ranking(); $('#bdH').textContent = '🏁 ' + t('pos');
-    const ol = $('#bdList'); ol.innerHTML = '';
+    const ol = $('#bdList'), first = new Map();
+    for (const [pid, li] of this._bd) if (li.isConnected) first.set(pid, li.getBoundingClientRect().top);
     const n = Math.max(r.length, 5);
     ol.style.setProperty('--fs', `calc(var(--u) * ${clamp(26 - (n - 8) * 1.1, 16, 26).toFixed(1)} * var(--sb))`);
+    const keep = new Set(r);
+    for (const [pid, li] of this._bd) if (!keep.has(pid)) { li.remove(); this._bd.delete(pid); this._bdRank.delete(pid); }
+    const quiet = s.phase === 'lobby' || s.phase === 'countdown' || s.qi < 0;   // new round: no overtakes to show
+    const set = (node, txt) => { if (node.textContent !== txt) node.textContent = txt; };
+    const moved = [];
     r.forEach((pid, i) => {
       const p = s.players[pid];
-      const li = el('li', {class: (i === 0 ? 'lead' : '') + (p.online || p.bot ? '' : ' off')},
-        el('span', {class: 'r', text: i + 1}), el('span', {class: 'd'}), el('span', {class: 'n', text: p.name}),
-        el('span', {class: 'x', text: (p.shield >= 0 ? '🛡️' : '') + (p.item ? ITEMS[p.item].icon : '')}));
-      li.style.setProperty('--c', this.color(p)); ol.append(li);
+      let li = this._bd.get(pid);
+      if (!li) { li = el('li', {}, el('span', {class: 'r'}), el('span', {class: 'd'}), el('span', {class: 'n'}), el('span', {class: 'up'}), el('span', {class: 'x'})); this._bd.set(pid, li); }
+      li.classList.toggle('lead', i === 0); li.classList.toggle('off', !(p.online || p.bot));
+      const [rk, , nm, , x] = li.children;
+      set(rk, String(i + 1)); set(nm, p.name); set(x, (p.shield >= 0 ? '🛡️' : '') + (p.item ? ITEMS[p.item].icon : ''));
+      const c = this.color(p); if (li.style.getPropertyValue('--c') !== c) li.style.setProperty('--c', c);
+      if (ol.children[i] !== li) ol.insertBefore(li, ol.children[i] || null);
+      const old = this._bdRank.get(pid);
+      if (!quiet && old != null && old !== i) moved.push([li, old - i]);
+      this._bdRank.set(pid, i);
     });
+    // slide every row from where it was to where it is now
+    for (const [pid, top] of first) {
+      const li = this._bd.get(pid); if (!li) continue;
+      const dy = top - li.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1 && li.animate) li.animate([{transform: `translateY(${dy}px)`}, {transform: 'none'}], {duration: 750, easing: 'cubic-bezier(.25,.9,.3,1.12)'});
+    }
+    for (const [li, d] of moved) {
+      const cls = d > 0 ? 'pass' : 'drop', up = li.children[3];
+      li.classList.remove('pass', 'drop'); void li.offsetWidth; li.classList.add(cls);
+      if (d > 0) { up.textContent = '▲' + (d > 1 ? d : ''); up.classList.remove('go'); void up.offsetWidth; up.classList.add('go'); }
+      clearTimeout(li._mvT); li._mvT = setTimeout(() => { li.classList.remove('pass', 'drop'); up.classList.remove('go'); up.textContent = ''; }, 2600);
+    }
   },
   renderMini() {
     const s = S(), box = $('#miniDots'); box.innerHTML = '';
