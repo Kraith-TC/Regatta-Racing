@@ -37,10 +37,13 @@ export function computeK() {
   const k = Math.max(0.7, Math.min(innerWidth / 1920, innerHeight / 1080));
   document.documentElement.style.setProperty('--k', k.toFixed(4));
 }
+// question panel + leaderboard are drawn smaller than the other UI so they cover less of the race
+// (Ken 2026-12-16: about 35% smaller); the Display size sliders still scale them on top (100% = this size)
+export const Q_SCALE = .65, BOARD_SCALE = .7;
 const crowd = () => { const n = G.S ? Object.keys(G.S.players).length : 0; return n > 10 ? .78 : n > 6 ? .9 : 1; };
 export function applySizes() {
   const z = P().sizes, r = document.documentElement.style;
-  r.setProperty('--su', z.ui / 100); r.setProperty('--sq', z.q / 100); r.setProperty('--sb', z.board / 100); r.setProperty('--st', z.tags / 100 * crowd());
+  r.setProperty('--su', z.ui / 100); r.setProperty('--sq', z.q / 100); r.setProperty('--sqp', z.q / 100 * Q_SCALE); r.setProperty('--sqw', z.q / 100); r.setProperty('--sb', z.board / 100 * BOARD_SCALE); r.setProperty('--st', z.tags / 100 * crowd());
 }
 
 export const UI = {
@@ -141,7 +144,7 @@ export const UI = {
   fitQ() {
     cancelAnimationFrame(this._fitQ);
     this._fitQ = requestAnimationFrame(() => {
-      const k = innerHeight / 1080, sq = P().sizes.q / 100;
+      const k = innerHeight / 1080, sq = P().sizes.q / 100 * Q_SCALE;
       fitText($('#qText'), 80 * k * sq, 12);
       const ds = $$('#qOpts .T div'); ds.forEach(d => fitText(d, 40 * k * sq, 10));
       const mn = Math.min(...ds.map(d => parseFloat(d.style.fontSize) || 99)); if (isFinite(mn)) ds.forEach(d => d.style.fontSize = mn + 'px');
@@ -165,7 +168,7 @@ export const UI = {
     const ol = $('#bdList'), first = new Map();
     for (const [pid, li] of this._bd) if (li.isConnected) first.set(pid, li.getBoundingClientRect().top);
     const n = Math.max(r.length, 5);
-    ol.style.setProperty('--fs', `calc(var(--u) * ${clamp(26 - (n - 8) * 1.1, 16, 26).toFixed(1)} * var(--sb))`);
+    ol.style.setProperty('--fs', `calc(var(--u) * ${clamp(26 - (n - 10) * .8, 18, 26).toFixed(1)} * var(--sb))`);
     const keep = new Set(r);
     for (const [pid, li] of this._bd) if (!keep.has(pid)) { li.remove(); this._bd.delete(pid); this._bdRank.delete(pid); }
     const quiet = s.phase === 'lobby' || s.phase === 'countdown' || s.qi < 0;   // new round: no overtakes to show

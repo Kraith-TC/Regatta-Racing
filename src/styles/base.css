@@ -3,7 +3,7 @@
    --k = min(width/1920, height/1080): every size scales with the screen
    ============================================================ */
 :root {
-  --k: 1; --su: 1; --sq: 1; --sb: 1; --st: 1;
+  --k: 1; --su: 1; --sq: 1; --sqp: .65; --sqw: 1; --sb: .7; --st: 1;
   --disp: 'Bangers', 'Lilita One', Impact, 'Arial Black', sans-serif;
   --body: 'Segoe UI', system-ui, Arial, sans-serif;
   --nums: Verdana, Tahoma, 'Segoe UI', Arial, sans-serif;
