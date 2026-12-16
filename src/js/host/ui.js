@@ -37,13 +37,14 @@ export function computeK() {
   const k = Math.max(0.7, Math.min(innerWidth / 1920, innerHeight / 1080));
   document.documentElement.style.setProperty('--k', k.toFixed(4));
 }
-// question panel + leaderboard are drawn smaller than the other UI so they cover less of the race
-// (Ken 2026-12-16: about 35% smaller); the Display size sliders still scale them on top (100% = this size)
-export const Q_SCALE = .65, BOARD_SCALE = .7;
+// question panel + leaderboard cover less of the race (Ken 2026-12-16): the question is a wide, low strip
+// (full race-column width, heights x Q_SCALE, answers in one row); the leaderboard is narrow (width x BOARD_SCALE,
+// text x BOARD_FONT) but its rows keep their full height. Display size sliders scale on top (100% = this size)
+export const Q_SCALE = .72, BOARD_SCALE = .7, BOARD_FONT = .82;
 const crowd = () => { const n = G.S ? Object.keys(G.S.players).length : 0; return n > 10 ? .78 : n > 6 ? .9 : 1; };
 export function applySizes() {
   const z = P().sizes, r = document.documentElement.style;
-  r.setProperty('--su', z.ui / 100); r.setProperty('--sq', z.q / 100); r.setProperty('--sqp', z.q / 100 * Q_SCALE); r.setProperty('--sqw', z.q / 100); r.setProperty('--sb', z.board / 100 * BOARD_SCALE); r.setProperty('--st', z.tags / 100 * crowd());
+  r.setProperty('--su', z.ui / 100); r.setProperty('--sq', z.q / 100); r.setProperty('--sqp', z.q / 100 * Q_SCALE); r.setProperty('--sqw', z.q / 100); r.setProperty('--sb', z.board / 100 * BOARD_SCALE); r.setProperty('--sbh', z.board / 100); r.setProperty('--sbf', z.board / 100 * BOARD_FONT); r.setProperty('--st', z.tags / 100 * crowd());
 }
 
 export const UI = {
@@ -168,7 +169,7 @@ export const UI = {
     const ol = $('#bdList'), first = new Map();
     for (const [pid, li] of this._bd) if (li.isConnected) first.set(pid, li.getBoundingClientRect().top);
     const n = Math.max(r.length, 5);
-    ol.style.setProperty('--fs', `calc(var(--u) * ${clamp(26 - (n - 10) * .8, 18, 26).toFixed(1)} * var(--sb))`);
+    ol.style.setProperty('--fs', `calc(var(--u) * ${clamp(26 - (n - 10) * .8, 18, 26).toFixed(1)} * var(--sbf))`);
     const keep = new Set(r);
     for (const [pid, li] of this._bd) if (!keep.has(pid)) { li.remove(); this._bd.delete(pid); this._bdRank.delete(pid); }
     const quiet = s.phase === 'lobby' || s.phase === 'countdown' || s.qi < 0;   // new round: no overtakes to show
