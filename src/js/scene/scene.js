@@ -19,9 +19,12 @@ import {makeItemBox, makeRocket, makeMine, makeShield, itemIcon} from './items.j
 
 export const BS0 = 1.45;   // boats are drawn this much bigger than their model so they read well on a classroom TV (x the teacher's boat size setting)
 export let BS = BS0 * 1.25;
-// The picture shows the pack squeezed: a boat far behind the leader is drawn closer (rank order is kept, the hidden progress decides who is ahead)
-const GAP0 = 14, GAPX = 20;
-const squeeze = d => d <= GAP0 ? d : GAP0 + GAPX * (1 - Math.exp(-(d - GAP0) / GAPX));
+// The picture squeezes the distance to the leader: near the front it is drawn as it is, further back it shrinks, but it never stops growing
+// (slope SQ_S), so boats far behind are not drawn level with each other: every rank keeps a visible gap, nobody is left miles behind.
+// Hidden progress (B.tx) still decides who is ahead. Measured in drawn boat lengths L.
+const SQ_A = 2, SQ_C = 2, SQ_S = .25;
+const squeeze = (d, L) => { const a = SQ_A * L, c = SQ_C * L; return d <= a ? d : a + SQ_S * (d - a) + (1 - SQ_S) * c * (1 - Math.exp(-(d - a) / c)); };
+const VIEW_BACK = 8;   // the camera follows the boats up to this many boat lengths behind the leader; boats further back may leave the picture
 export const UNIT = 6;   // default world units per step; the real value is SCENE.unit (teacher setting)
 const ELEV = Math.asin(CAM_DIR.y);   // the camera height never changes, only the turn
 // screen-right as a world direction (the camera never rolls): going along the track (+x) moves right, so do the near lanes (+z)
@@ -202,6 +205,7 @@ export const SCENE = {
   },
   snap(pid, prog) { const B = this.boats.get(pid); if (B) { B.x = B.tx = B.from = B.to = prog * this.unit; B.dur = 0; } this.anchor = null; },
   /** teacher setting: boat size in % (100 = the size before Dec 2026) */
+  boatScale() { return BS; },
   setBoatSize(pct) {
     const v = BS0 * clamp(+pct || 125, 60, 220) / 100; if (Math.abs(v - BS) < 1e-6) return; const k = v / BS; BS = v;
     for (const B of this.boats.values()) { B.boat.root.scale.setScalar(BS); if (B.shield) B.shield.scale.multiplyScalar(k); }
@@ -357,8 +361,10 @@ export const SCENE = {
     if (this.anchor == null || lead > this.anchor || !isFinite(this.anchor)) this.anchor = lead;
     else if (fwd) this.anchor += (lead - this.anchor) * Math.min(1, dt * 1.5);
     const anc = this.anchor;
-    for (const B of this.boats.values()) B.x = anc - squeeze(anc - B.tx);   // drawn position: pack squeezed, order unchanged
+    const L = BOAT_LEN * BS;
+    for (const B of this.boats.values()) B.x = anc - squeeze(anc - B.tx, L);   // drawn position: pack squeezed, order unchanged
     let minX = Infinity, maxX = -Infinity;
+    const backX = anc - VIEW_BACK * BOAT_LEN * BS;
     for (const B of this.boats.values()) {
       const lx = B.lx;
       B.speed = B.speed * .85 + ((B.x - lx) / Math.max(dt, .001)) * .15;
@@ -394,7 +400,8 @@ export const SCENE = {
         if (B.kind === 'slow' && B.dur && Math.random() < dt * 8) this.fx.smoke(B.x - BOAT_LEN * BS / 2 - .2, .9, B.z, 1, '#555');
       } else if ((B.ripple -= dt) < 0) { B.ripple = rnd(1.2, 2.2); this.foam.add({x: B.x, z: B.z, s0: 3.5, s1: 6, life: 2, a: .12}); }
       if (B.shield) { B.shield.position.set(B.x, root.position.y + .6, B.z); B.shield.material.uniforms.uT.value = t; }
-      minX = Math.min(minX, B.x); maxX = Math.max(maxX, B.x);
+      B.inView = B.x >= backX;
+      if (B.inView) { minX = Math.min(minX, B.x); maxX = Math.max(maxX, B.x); }
     }
     if (!isFinite(minX)) { minX = -6; maxX = 30; }
     if (this.box.visible) {
@@ -433,7 +440,7 @@ export const SCENE = {
     if (!fb && this.boats.size) {   // frame the boats themselves (hulls + name tags), not the box around all lanes: the camera comes in as close as it can,
       // so the boats are drawn as big as the screen allows and still nobody is cut off, however many sail
       const tV = Math.tan(vfFree / 2) * .96, tH = tanH * .95, L = BOAT_LEN * BS * .62, raw = [], tagT = 58 * Math.tan(vf / 2) / (H / 2) * Math.max(.7, H / 1080);   // name tag height above its anchor, in view tangent
-      for (const B of this.boats.values()) { const top = (B.boat.tagY || 3.1) * BS; raw.push([B.x - L, -.4, B.z, 0], [B.x + L, -.4, B.z, 0], [B.x, top, B.z, tagT]); }
+      for (const B of this.boats.values()) { if (B.inView === false) continue; const top = (B.boat.tagY || 3.1) * BS; raw.push([B.x - L, -.4, B.z, 0], [B.x + L, -.4, B.z, 0], [B.x, top, B.z, tagT]); }
       if (this.box.visible) raw.push([this.box.position.x, 4, this.box.position.z, 0]);
       let s0 = Infinity, s1 = -Infinity; for (const [x, , z] of raw) { const sx = x * RX + z * RZ; s0 = Math.min(s0, sx); s1 = Math.max(s1, sx); }
       cx = (s0 + s1) / 2 / (Math.abs(RX) < .2 ? .2 : RX);   // centred left-right on screen
