@@ -173,9 +173,12 @@ export function undo() {
   for (const [pid, p] of Object.entries(s.players)) { SCENE.moveTo(pid, p.prog, 'hit', 800); SCENE.shield(pid, p.shield >= 0); sendTo(pid, {t: 'item', item: p.item, mates: matesFor(pid)}); sendTo(pid, qPayload(pid)); }
   SCENE.itemBox(s.hard); UI.hideWinner(); UI.renderAll(); refreshTags(); saveS();
 }
-/** the race leader always gets the shield (if it has none up); otherwise a weighted draw. noShield: the leader already has a shield up */
-const pickItem = (noShield = false) => {
-  const w = {...P().itemW}; if (noShield) w.shield = 0;
+/** weighted draw. The race leader is LEADER_SHIELD times as likely to get a shield (not always: a rocket or a mine can still come);
+ *  a leader whose shield is already up gets no second one */
+const LEADER_SHIELD = 3;
+const pickItem = (leader = false, hasShield = false) => {
+  const w = {...P().itemW};
+  if (leader) w.shield = hasShield ? 0 : (+w.shield || 0) * LEADER_SHIELD;
   const keys = Object.keys(ITEMS), tot = keys.reduce((a, k) => a + Math.max(0, +w[k] || 0), 0);
   let r = Math.random() * (tot || 1);
   for (const k of keys) { r -= Math.max(0, +w[k] || 0); if (r <= 0) return k; }
@@ -193,7 +196,7 @@ export function resolve() {
     if (a && a.ok) { const i = right.indexOf(id), f = n > 1 ? 1 - i / (n - 1) : 1; d = 1 + fb * f; kind = i === 0 ? 'boostFast' : 'boost'; p.correct++; }
     else if (a) { d = P().wrongStep / 100; kind = 'slow'; }
     else { d = P().noAnsStep / 100; kind = 'cruise'; }
-    if (a && a.ok && s.hard) { if (!p.item) { p.item = id === leader && p.shield < 0 ? 'shield' : pickItem(id === leader); gained.push({pid: id, item: p.item}); } else d += .25; }
+    if (a && a.ok && s.hard) { if (!p.item) { p.item = pickItem(id === leader, p.shield >= 0); gained.push({pid: id, item: p.item}); } else d += .25; }
     p.prog += d; p.last = {kind, ok: !!(a && a.ok), d, place: a && a.ok ? right.indexOf(id) + 1 : 0};
     SCENE.moveTo(id, p.prog, kind, ms * (kind === 'boostFast' ? 1 : kind === 'boost' ? 1.05 : 1.15));
   }

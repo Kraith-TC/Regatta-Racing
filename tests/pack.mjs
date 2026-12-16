@@ -1,4 +1,4 @@
-// Race picture: the pack stays close (drawn gaps are squeezed) but the order never changes; the sea keeps rolling while waiting.
+// Race picture: distance to the leader is squeezed (nobody left miles behind) but every boat keeps a visible gap (never drawn level), the order never changes; the sea keeps rolling while waiting.
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -19,11 +19,22 @@ try {
   // hidden progress: boat i is i*3 steps ahead of the first one (60 world units between neighbours by default)
   await p.evaluate(() => { const {G, SCENE} = window.__AR; Object.keys(G.S.players).forEach((pid, i) => { G.S.players[pid].prog = i * 3; SCENE.snap(pid, i * 3); }); });
   await p.waitForTimeout(400);
-  const r = await p.evaluate(() => { const B = [...window.__AR.SCENE.boats.values()].map(b => ({tx: b.tx, x: b.x})).sort((a, b) => a.tx - b.tx); return B; });
-  const trueGap = r[r.length - 1].tx - r[0].tx, shownGap = r[r.length - 1].x - r[0].x;
+  const {r, L} = await p.evaluate(() => { const S = window.__AR.SCENE, B = [...S.boats.values()].map(b => ({tx: b.tx, x: b.x, v: b.inView})).sort((a, b) => a.tx - b.tx); return {r: B, L: 4.6 * S.boatScale()}; });
+  const trueGap = r[r.length - 1].tx - r[0].tx;
   assert.ok(trueGap > 200, 'hidden gap is large: ' + trueGap);
-  assert.ok(shownGap <= 36, `drawn gap between first and last must stay small, got ${shownGap} (hidden ${trueGap})`);
-  for (let i = 1; i < r.length; i++) assert.ok(r[i].x > r[i - 1].x, 'order of the boats must never change');
+  for (let i = 1; i < r.length; i++) {
+    const g = r[i].x - r[i - 1].x;
+    assert.ok(g > L, `neighbours must keep a visible gap (more than a boat length ${L}), got ${g}`);
+  }
+  assert.ok(r[r.length - 1].x - r[0].x < trueGap / 2.5, 'the pack is drawn squeezed');
+  assert.ok(r[r.length - 1].v && r[r.length - 2].v, 'leaders are framed');
+  assert.ok(r[0].v === false, 'a boat far behind may leave the picture');
+  // small real gaps are drawn as they are
+  await p.evaluate(() => { const {G, SCENE} = window.__AR; Object.keys(G.S.players).forEach((pid, i) => { G.S.players[pid].prog = i * .12; SCENE.snap(pid, i * .12); }); });
+  await p.waitForTimeout(300);
+  const r2 = await p.evaluate(() => [...window.__AR.SCENE.boats.values()].map(b => ({tx: b.tx, x: b.x, v: b.inView})).sort((a, b) => a.tx - b.tx));
+  for (let i = 1; i < r2.length; i++) assert.ok(Math.abs((r2[i].x - r2[i - 1].x) - (r2[i].tx - r2[i - 1].tx)) < .01, 'small gaps unchanged');
+  assert.ok(r2.every(b => b.v), 'a close pack is all in the picture');
   // the sea keeps flowing while nobody has answered yet
   await p.click('#bMain'); await p.waitForFunction(() => window.__AR.G.S.phase === 'question', null, {timeout: 20000});
   const d0 = await p.evaluate(() => window.__AR.SCENE.drift); await p.waitForTimeout(2500);

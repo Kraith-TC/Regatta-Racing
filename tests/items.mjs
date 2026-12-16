@@ -37,13 +37,13 @@ const r = await pg.evaluate(async () => {
 console.log('progress after mine', r.prog);
 for (const id of ['p1', 'p2', 'p3', 'p4']) { if (r.prog[id] !== {p1: 2, p2: 1.8, p3: 1.5, p4: 1.2}[id]) fail(id + ' progress changed'); for (const x of r.xs) if (x[id] < r.before[id] - 1e-6) { fail(id + ' drawn backward ' + (r.before[id] - x[id]).toFixed(2)); break; } }
 if (!(r.prog.p0 < 6 && r.prog.p0 > 1.5)) fail('leader push-back ' + r.prog.p0);
-// shield: leader gets it, it survives a question with no hit, blocks twice in the question it is hit, gone after
+// shield: leader can get it (more often than others; the draw is pinned here), it survives a question with no hit, blocks twice in the question it is hit, gone after
 const s = await pg.evaluate(async () => {
   const {G, E} = window.__AR, S = G.S, P = S.players, out = {};
   E.resolve(); await new Promise(r => setTimeout(r, 900)); E.nextQuestion();
   S.hard = true;
   const r1 = Object.entries(P).sort((a, b) => b[1].prog - a[1].prog)[0][0]; for (const p of Object.values(P)) p.item = null;
-  const q = E.curQ(); E.onAnswer(r1, S.qi, 0, q.typed ? q.answers[0] : ''); E.resolve(); out.leaderItem = P[r1].item; out.r1 = r1;
+  const q = E.curQ(); E.onAnswer(r1, S.qi, 0, q.typed ? q.answers[0] : ''); const rnd = Math.random; Math.random = () => 0; E.resolve(); Math.random = rnd; out.leaderItem = P[r1].item; out.r1 = r1;
   await new Promise(r => setTimeout(r, 900));
   await E.useItem(r1); out.up = P[r1].shield;
   E.nextQuestion(); E.nextQuestion(); out.after2 = P[r1].shield;
