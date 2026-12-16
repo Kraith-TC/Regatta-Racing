@@ -68,7 +68,7 @@ body.tv .tch:not(#zoomB) { display: none !important; }
 #board { grid-column: 2; grid-row: 2 / 4; display: flex; flex-direction: column; padding: calc(var(--u) * 12 * var(--sb)); min-height: 0; overflow: hidden; }
 .bd-h { font-family: var(--disp); font-size: calc(var(--u) * 30 * var(--sb)); letter-spacing: .04em; text-align: center; margin-bottom: calc(var(--u) * 6); }
 #bdList { list-style: none; display: flex; flex-direction: column; gap: calc(var(--u) * 5 * var(--sb)); flex: 1; min-height: 0; }
-#bdList li { display: grid; grid-template-columns: calc(var(--u) * 40 * var(--sb)) calc(var(--u) * 18 * var(--sb)) 1fr auto; align-items: center; gap: calc(var(--u) * 8);
+#bdList li { position: relative; display: grid; grid-template-columns: calc(var(--u) * 40 * var(--sb)) calc(var(--u) * 18 * var(--sb)) 1fr auto auto; align-items: center; gap: calc(var(--u) * 8);
   flex: 1 1 0; max-height: calc(var(--u) * 58 * var(--sb)); min-height: 0; padding: 0 calc(var(--u) * 10); border-radius: calc(var(--u) * 12); background: #ffffff10; border-left: calc(var(--u) * 6) solid var(--c);
   font-weight: 800; font-size: var(--fs, calc(var(--u) * 24 * var(--sb))); transition: transform .4s; overflow: hidden; }
 #bdList li.lead { background: linear-gradient(90deg, #ffd23a55, #ffffff10); box-shadow: inset 0 0 0 2px #ffd23aaa; }
@@ -77,6 +77,23 @@ body.tv .tch:not(#zoomB) { display: none !important; }
 #bdList .d { width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--c); }
 #bdList .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #bdList .x { font-size: 1.1em; }
+/* overtake: the row that moved up flashes in its boat colour, grows a little and shows a green ▲ (+ places) */
+#bdList .up { font-family: var(--nums); font-weight: 900; color: #3dff8b; text-shadow: 0 0 .4em #3dff8b, 0 2px 3px #000; font-size: 1.05em; }
+#bdList .up:empty { display: none; }
+#bdList .up.go { animation: upArrow .55s cubic-bezier(.2, 1.6, .4, 1) both, upBob .5s .55s ease-in-out 4 alternate; }
+#bdList li.pass { z-index: 2; animation: passRow 2.4s ease-out; }
+#bdList li.pass .r { animation: passNum .6s .25s cubic-bezier(.2, 1.8, .4, 1) both; color: #fff; }
+#bdList li.drop { animation: dropRow 1.2s ease-out; }
+@keyframes passRow {
+  0% { background: var(--c); box-shadow: 0 0 0 calc(var(--u) * 3) #fff, 0 0 calc(var(--u) * 30) var(--c); scale: 1.08; }
+  15%, 45% { background: color-mix(in srgb, var(--c) 75%, transparent); box-shadow: 0 0 0 calc(var(--u) * 3) #fff, 0 0 calc(var(--u) * 26) var(--c); scale: 1.06; }
+  30% { background: color-mix(in srgb, var(--c) 40%, transparent); }
+  100% { scale: 1; }
+}
+@keyframes passNum { from { scale: 1.9; } }
+@keyframes upArrow { from { translate: 0 60%; scale: .2; opacity: 0; } }
+@keyframes upBob { to { translate: 0 -18%; } }
+@keyframes dropRow { 0%, 30% { background: #ff3b4f44; } }
 
 #stage { grid-column: 1; grid-row: 3; position: relative; min-height: 0; }
 #feed { position: absolute; left: 0; bottom: 0; display: flex; flex-direction: column-reverse; gap: calc(var(--u) * 6); pointer-events: none; }
@@ -116,7 +133,7 @@ body.tv .tch:not(#zoomB) { display: none !important; }
   background: linear-gradient(180deg, color-mix(in srgb, var(--c) 85%, #fff), color-mix(in srgb, var(--c) 60%, #000)); box-shadow: 0 0 calc(var(--u) * 40) var(--c); }
 .stand .blk span { font-family: var(--disp); font-size: calc(var(--u) * 110); color: #fff; -webkit-text-stroke: calc(var(--u) * 5) #000; paint-order: stroke fill; }
 .stand.r1 .blk { height: calc(var(--u) * 250); } .stand.r2 .blk { height: calc(var(--u) * 180); } .stand.r3 .blk { height: calc(var(--u) * 130); }
-.stand { animation: rise .9s cubic-bezier(.2, 1.2, .4, 1) both; } .stand.r1 { animation-delay: .5s; } .stand.r2 { animation-delay: .25s; }
+.stand { animation: rise .7s cubic-bezier(.2, 1.2, .4, 1) both; } .stand.r1 { animation-delay: .35s; } .stand.r2 { animation-delay: .18s; }
 @keyframes rise { from { transform: translateY(60vh); opacity: 0; } }
 #podRest { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 8) calc(var(--u) * 20); width: min(100%, calc(var(--u) * 1500)); }
 #podRest.hide { display: none; }

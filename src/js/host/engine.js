@@ -298,20 +298,21 @@ export function endGame() {
   SCENE.itemBox(false); UI.hardGlow(false);
   r.forEach((pid, i) => sendTo(pid, {t: 'end', place: i + 1, of: r.length, winner: s.players[s.winner].name, correct: s.players[pid].correct, total: s.qi + 1, ...meFor(pid)}));
   UI.hideWinner(); UI.renderAll(); UI.setMoving(true); saveS();
-  const n = r.length, base = 3600, step = 380, runMs = base + (n - 1) * step + 400, zoomMs = 6500;
+  // kept short (Ken: the wait for the winner + podium felt long): ~3.5 s sail home however many boats, ~3 s zoom + fireworks
+  const n = r.length, base = 2000, step = n > 1 ? Math.min(220, 1300 / (n - 1)) : 0, runMs = base + (n - 1) * step + 200, zoomMs = 3000;
   s.finale = true;
   for (const [i, pid] of r.entries()) s.players[pid].prog = Math.max(s.players[pid].prog, s.F + 2.4 - i * .35);
   afterMove(); SCENE.finishRun(r, s.F, base, step); AU.play('boost'); UI.banner('🏁 ' + t('raceOver'), 'time');
   const at = (ms, fn) => finT.push(setTimeout(() => { if (s.gen === g && s.phase === 'end') fn(); }, ms));
   at(runMs, () => { SCENE.zoomOn(s.winner, zoomMs); AU.play('win'); });
-  at(runMs + zoomMs - 500, () => { s.finale = false; UI.showWinner(); });
+  at(runMs + zoomMs - 400, () => { s.finale = false; UI.showWinner(); });
 }
 /** teacher presses the button during the finale: jump to the podium */
 export function skipFinale() {
   const s = S(); if (s.phase !== 'end' || !s.finale) return false;
   finT.forEach(clearTimeout); finT = []; s.finale = false;
   for (const [pid, p] of Object.entries(s.players)) SCENE.snap(pid, p.prog);
-  SCENE.zoomOn(s.winner, 2500); AU.play('win'); UI.showWinner(); return true;
+  SCENE.zoomOn(s.winner, 2000); AU.play('win'); UI.showWinner(); return true;
 }
 export function newGame() {
   const s = S(); clearTimeout(s._autoT); s.gen++; finT.forEach(clearTimeout); finT = []; s.finale = false; UI.setMoving(false);
