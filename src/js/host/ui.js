@@ -75,13 +75,15 @@ export const UI = {
   itemFx(kind, from, to, color) {
     const f = $('#itemfx'); f.classList.remove('go'); void f.offsetWidth; f.innerHTML = '';
     f.style.setProperty('--c', ITEMS[kind].color || color || '#fff');
-    f.append(el('span', {class: 'ic', text: ITEMS[kind].icon}), el('span', {class: 'tx', text: to ? `${from} → ${to}` : from}));
+    const pic = artUrl({shield: 'icon-shield', rocket: 'icon-rocket', mine: 'icon-mine'}[kind]);
+    const ic = pic ? el('span', {class: 'ic'}, el('img', {src: pic, alt: ITEMS[kind].icon})) : el('span', {class: 'ic', text: ITEMS[kind].icon});
+    f.append(ic, el('span', {class: 'tx', text: to ? `${from} → ${to}` : from}));
     f.classList.add('go');
   },
-  /** impact: white flash + camera-less shake of the 3D view */
+  /** impact: white flash + 3D camera shake */
   impact(heavy = true) {
     const fl = $('#flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
-    if (heavy) { const gl = $('#gl'); gl.classList.remove('shake'); void gl.offsetWidth; gl.classList.add('shake'); }
+    if (SCENE.ok) SCENE.shake(heavy ? 1.1 : .55, heavy ? 550 : 350);
   },
   renderTop() {
     const s = S(), ph = s.phase;
@@ -219,12 +221,18 @@ export const UI = {
     const w = $('#winner'); w.style.setProperty('--wc', this.color(P1));
     $('#podTitle').textContent = '🏆 ' + t('podiumTitle');
     const stand = $('#podium'); stand.innerHTML = '';
+    const podPic = artUrl('podium');
+    stand.classList.toggle('has-img', !!podPic);
+    if (podPic) stand.append(el('img', {class: 'pod-bg', src: podPic, alt: ''}));
     [[1, 1], [0, 0], [2, 2]].forEach(([idx, k]) => {   // visual order: 2nd, 1st, 3rd
       const pid = r[idx], p = s.players[pid]; if (!p) return;
       const medal = ['🥇', '🥈', '🥉'][idx], mpic = artUrl(['trophy', 'medal-silver', 'medal-bronze'][idx]);
       const st = el('div', {class: 'stand r' + (idx + 1)},
-        el('div', {class: 'who'}, el('div', {class: 'medal'}, mpic ? el('img', {src: mpic, alt: medal}) : medal), el('b', {class: 'nm', text: p.name}), el('small', {text: `✓ ${p.correct} ${t('correctN')}`})),
-        el('div', {class: 'blk'}, el('span', {text: idx + 1})));
+        el('div', {class: 'who'},
+          el('div', {class: 'medal'}, mpic ? el('img', {src: mpic, alt: medal}) : medal),
+          el('div', {class: 'pbadge'}, el('i'), el('b', {class: 'nm', text: p.name})),
+          el('small', {text: `✓ ${p.correct} ${t('correctN')}`})),
+        podPic ? null : el('div', {class: 'blk'}, el('span', {text: idx + 1})));
       st.style.setProperty('--c', this.color(p)); stand.append(st); void k;
     });
     const rest = $('#podRest'); rest.innerHTML = '';

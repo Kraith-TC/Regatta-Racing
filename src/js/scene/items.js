@@ -54,7 +54,7 @@ export function makeShield() {
 }
 const iconTex = {};
 export function itemIcon(kind, emoji) {
-  const pic = ART.img && {rocket: 'icon-rocket', mine: 'icon-mine'}[kind];
+  const pic = ART.img && {shield: 'icon-shield', rocket: 'icon-rocket', mine: 'icon-mine'}[kind];
   const t = pic ? tex(pic) : iconTex[kind] || (iconTex[kind] = emojiTexture(emoji));
   const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, depthTest: false, transparent: true})); s.scale.set(2, 2, 1); s.renderOrder = 10;
   return s;

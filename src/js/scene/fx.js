@@ -13,26 +13,34 @@ export class Particles {
     this.max = max; this.n = 0; this.p = [];
     const g = new THREE.BufferGeometry();
     this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 3); this.al = new Float32Array(max); this.sz = new Float32Array(max);
+    this.shp = new Float32Array(max); this.ang = new Float32Array(max);
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('alpha', new THREE.BufferAttribute(this.al, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('size', new THREE.BufferAttribute(this.sz, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('shape', new THREE.BufferAttribute(this.shp, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('ang', new THREE.BufferAttribute(this.ang, 1).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
       uniforms: {uScale: {value: 600}},
-      vertexShader: `attribute float alpha; attribute float size; varying float vA; varying vec3 vC; uniform float uScale;
-        void main(){ vA=alpha; vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=size*uScale/-mv.z; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `varying float vA; varying vec3 vC;
-        void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.1,d)*vA; if(a<.01) discard; gl_FragColor=vec4(vC,a); }`,
+      vertexShader: `attribute float alpha; attribute float size; attribute float shape; attribute float ang; varying float vA; varying float vShp; varying float vAng; varying vec3 vC; uniform float uScale;
+        void main(){ vA=alpha; vShp=shape; vAng=ang; vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=size*uScale/-mv.z; gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `varying float vA; varying float vShp; varying float vAng; varying vec3 vC;
+        void main(){ vec2 p=gl_PointCoord-.5; float a=0.;
+          if(vShp<.5){ a=smoothstep(.5,.1,length(p))*vA; }
+          else if(vShp<1.5){ vec2 ap=abs(p); float core=smoothstep(.20,.02,length(p)); float rays=smoothstep(.05,.0,ap.x*ap.y*14.)*smoothstep(.48,.04,max(ap.x,ap.y)); a=clamp(core+rays*.9,0.,1.)*vA; }
+          else { float cs=cos(vAng), sn=sin(vAng); vec2 rp=vec2(p.x*cs-p.y*sn, p.x*sn+p.y*cs); a=(1.-smoothstep(.34,.40,abs(rp.x)))*(1.-smoothstep(.15,.22,abs(rp.y)))*vA; }
+          if(a<.01) discard; gl_FragColor=vec4(vC,a); }`,
       transparent: true, depthWrite: false, vertexColors: true,
     });
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 5; scene.add(this.pts);
   }
-  /** o: {x,y,z,vx,vy,vz,life,size,grow,color,g(ravity),drag,a} */
+  /** o: {x,y,z,vx,vy,vz,life,size,grow,color,g(ravity),drag,a,shape,rot,spin} */
   add(o) {
     if (this.p.length >= this.max) this.p.shift();
     const c = new THREE.Color(o.color || '#fff');
     this.p.push({x: o.x, y: o.y, z: o.z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life || 1, max: o.life || 1,
-      size: o.size || .4, grow: o.grow || 0, r: c.r, g: c.g, b: c.b, gr: o.g ?? 9, drag: o.drag ?? .98, a: o.a ?? 1, c2: o.color2 ? new THREE.Color(o.color2) : null});
+      size: o.size || .4, grow: o.grow || 0, r: c.r, g: c.g, b: c.b, gr: o.g ?? 9, drag: o.drag ?? .98, a: o.a ?? 1,
+      shape: o.shape || 0, rot: o.rot ?? rnd(0, 6.28), spin: o.spin || 0, c2: o.color2 ? new THREE.Color(o.color2) : null});
   }
   spray(x, y, z, n, dir = 0, power = 1) {
     for (let i = 0; i < n; i++) this.add({x, y, z, vx: rnd(-1.5, 1.5) + dir * rnd(1, 4), vy: rnd(2.5, 6) * power, vz: rnd(-2.5, 2.5), life: rnd(.5, 1.1), size: rnd(.25, .55), color: '#eaf8ff', g: 12, a: .85});
@@ -44,11 +52,15 @@ export class Particles {
     for (let i = 0; i < n; i++) this.add({x, y, z, vx: rnd(-6, 6), vy: rnd(1, 9), vz: rnd(-6, 6), life: rnd(.35, .8), size: rnd(.6, 1.4), grow: -.6, color: '#ffd04a', color2: '#ff3a10', g: 2, drag: .9});
   }
   sparks(x, y, z, n, color = '#fff6a0', sp = 7) {
-    for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), b = rnd(-1, 1); this.add({x, y, z, vx: Math.cos(a) * sp * rnd(.4, 1), vy: b * sp + 2, vz: Math.sin(a) * sp * rnd(.4, 1), life: rnd(.5, 1.1), size: rnd(.15, .32), color, g: 6, drag: .95}); }
+    for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), b = rnd(-1, 1); this.add({x, y, z, vx: Math.cos(a) * sp * rnd(.4, 1), vy: b * sp + 2, vz: Math.sin(a) * sp * rnd(.4, 1), life: rnd(.5, 1.1), size: rnd(.28, .55), color, g: 6, drag: .95, shape: 1}); }
   }
   confetti(x, y, z, n) {
     const cols = ['#ff3b4f', '#ffd23a', '#2fd06b', '#3db8ff', '#b36bff', '#ffffff', '#ff8a1a'];
-    for (let i = 0; i < n; i++) { const a = rnd(0, 6.28); this.add({x, y, z, vx: Math.cos(a) * rnd(2, 9), vy: rnd(6, 16), vz: Math.sin(a) * rnd(2, 9), life: rnd(1.6, 3), size: rnd(.25, .45), color: cols[i % cols.length], g: 7, drag: .97}); }
+    for (let i = 0; i < n; i++) { const a = rnd(0, 6.28); this.add({x, y, z, vx: Math.cos(a) * rnd(2, 9), vy: rnd(6, 16), vz: Math.sin(a) * rnd(2, 9), life: rnd(1.6, 3), size: rnd(.38, .66), color: cols[i % cols.length], g: 7, drag: .97, shape: 2, spin: rnd(-10, 10)}); }
+  }
+  boostBurst(x, y, z, color = '#3de7ff') {
+    this.spray(x + 1, .3, z, 18, -1, 1.2);
+    this.sparks(x - 1.5, y, z, 14, color, 5.5);
   }
   update(dt) {
     const k = Math.pow(1, dt); let j = 0;
@@ -57,6 +69,7 @@ export class Particles {
       const d = Math.pow(q.drag, dt * 60);
       q.vx *= d; q.vy = q.vy * d - q.gr * dt; q.vz *= d;
       q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.size = Math.max(.02, q.size + q.grow * dt);
+      q.rot += q.spin * dt;
       if (q.y < 0 && q.gr > 0) { q.y = 0; q.vy *= -.15; q.life = Math.min(q.life, .15); }
     }
     for (const q of this.p) {
@@ -64,10 +77,10 @@ export class Particles {
       this.pos[j * 3] = q.x; this.pos[j * 3 + 1] = q.y; this.pos[j * 3 + 2] = q.z;
       let r = q.r, g = q.g, b = q.b; if (q.c2) { r = q.c2.r + (q.r - q.c2.r) * f; g = q.c2.g + (q.g - q.c2.g) * f; b = q.c2.b + (q.b - q.c2.b) * f; }
       this.col[j * 3] = r; this.col[j * 3 + 1] = g; this.col[j * 3 + 2] = b;
-      this.al[j] = q.a * Math.min(1, f * 2.5); this.sz[j] = q.size; j++;
+      this.al[j] = q.a * Math.min(1, f * 2.5); this.sz[j] = q.size; this.shp[j] = q.shape; this.ang[j] = q.rot; j++;
     }
     const g = this.pts.geometry; g.setDrawRange(0, j);
-    for (const a of ['position', 'color', 'alpha', 'size']) g.attributes[a].needsUpdate = true;
+    for (const a of ['position', 'color', 'alpha', 'size', 'shape', 'ang']) g.attributes[a].needsUpdate = true;
     void k;
   }
 }

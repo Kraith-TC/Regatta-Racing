@@ -5,6 +5,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import {FLAG_EMOJI} from '../core/garage.js';
+import {boatShadowTexture, waterlineFoamTexture, headlightTexture} from './textures.js';
 
 export const BOAT_LEN = 4.6;
 
@@ -208,6 +209,22 @@ export function makeBoat(cfg) {
   for (const z of [1, -1]) drv.add(mesh(new THREE.SphereGeometry(.035, 6, 5), M.pupil, .17, .55, z * .07));
   const hat = (HAT[cfg.hat] || HAT.helmet)(p2); hat.position.y += .5; drv.add(hat);
   const fp = flag.geometry.attributes.position, base = fp.array.slice();
+  const waterGroup = new THREE.Group(); root.add(waterGroup);
+  const wq = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const shadMat = new THREE.MeshBasicMaterial({map: boatShadowTexture(), transparent: true, depthWrite: false, opacity: .88});
+  const shadow = new THREE.Mesh(wq, shadMat);
+  shadow.scale.set(BOAT_LEN * 1.1, 1, 2.2); shadow.position.y = .03; shadow.renderOrder = 1; waterGroup.add(shadow);
+  const collarMat = new THREE.MeshBasicMaterial({map: waterlineFoamTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .5});
+  const collar = new THREE.Mesh(wq, collarMat);
+  collar.scale.set(BOAT_LEN * 1.25, 1, 2.5); collar.position.y = .042; collar.renderOrder = 2; waterGroup.add(collar);
+  const headMat = new THREE.MeshBasicMaterial({map: headlightTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .72});
+  const headlight = new THREE.Mesh(wq, headMat);
+  headlight.scale.set(5.2, 1, 3.2); headlight.position.set(BOAT_LEN * .82, .045, 0); headlight.renderOrder = 2; headlight.visible = false; waterGroup.add(headlight);
+  const setTheme = name => {
+    const on = name === 'night';
+    p2.emissive.set(on ? cfg.c2 : '#000'); p2.emissiveIntensity = on ? .45 : 0;
+    headlight.visible = on;
+  };
   return {
     root, body, cfg, color: cfg.c1, tagY: 3.1,
     wave(t, speed) {
@@ -215,7 +232,16 @@ export function makeBoat(cfg) {
       fp.needsUpdate = true;
       for (const s of spin) s.rotation.x += .25 + speed * .05;
       if (top && top.userData.sail) top.userData.sail.rotation.y = Math.PI + Math.sin(t * .8) * .08;
+      collarMat.opacity = Math.min(.82, .38 + speed * .04);
     },
-    setNight(on) { p2.emissive.set(on ? cfg.c2 : '#000'); p2.emissiveIntensity = on ? .45 : 0; },
+    setTheme,
+    setNight(on) { setTheme(on ? 'night' : 'day'); },
+    setWaterY(wy, bobNorm = 0) {
+      waterGroup.position.y = wy;
+      const sh = Math.max(.72, 1 - bobNorm * .22);
+      shadow.scale.set(BOAT_LEN * 1.1 * sh, 1, 2.2 * sh);
+      shadMat.opacity = Math.max(.45, .88 - bobNorm * .35);
+    },
+    setQuality() {},
   };
 }

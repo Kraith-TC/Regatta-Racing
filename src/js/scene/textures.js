@@ -81,3 +81,81 @@ export function softDot(size = 64) {
   g.fillStyle = gr; g.fillRect(0, 0, size, size);
   const t = new THREE.CanvasTexture(c); return t;
 }
+/** Soft dark navy-teal contact shadow underneath boats and islands. */
+let _shadTex = null;
+export function boatShadowTexture(size = 128) {
+  if (_shadTex) return _shadTex;
+  const c = canvas(size), g = c.getContext('2d'), r = size / 2;
+  const gr = g.createRadialGradient(r, r, r * .1, r, r, r * .94);
+  gr.addColorStop(0, 'rgba(0,48,86,.42)'); gr.addColorStop(.55, 'rgba(0,48,86,.18)'); gr.addColorStop(1, 'rgba(0,48,86,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, size, size);
+  const t = _shadTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** Frothy white waterline collar stronger at the bow (+x) and tapering toward the stern (-x). */
+let _collarTex = null;
+export function waterlineFoamTexture(size = 128) {
+  if (_collarTex) return _collarTex;
+  const c = canvas(size), g = c.getContext('2d'), r = size / 2;
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const bowWeight = Math.max(.2, .55 + .45 * Math.cos(a));
+    const px = r + Math.cos(a) * r * .72, py = r + Math.sin(a) * r * .58;
+    const rr = r * (.11 + .12 * bowWeight) * (.75 + Math.random() * .5);
+    const gr = g.createRadialGradient(px, py, 0, px, py, rr);
+    gr.addColorStop(0, `rgba(255,255,255,${(.48 * bowWeight).toFixed(3)})`);
+    gr.addColorStop(.55, `rgba(235,250,255,${(.22 * bowWeight).toFixed(3)})`);
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(px, py, rr, 0, Math.PI * 2); g.fill();
+  }
+  // Cut out the inner hull core slightly so foam hugs the perimeter cleanly
+  g.globalCompositeOperation = 'destination-out';
+  const inner = g.createRadialGradient(r * .98, r, r * .12, r * .98, r, r * .52);
+  inner.addColorStop(0, 'rgba(0,0,0,.85)'); inner.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = inner; g.fillRect(0, 0, size, size);
+  g.globalCompositeOperation = 'destination-in';
+  const outer = g.createRadialGradient(r, r, r * .35, r, r, r * .96);
+  outer.addColorStop(0, '#000'); outer.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = outer; g.fillRect(0, 0, size, size);
+  const t = _collarTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** Soft cyan-white fan headlight beam pointing right (+x) for Night Neon mode. */
+let _headTex = null;
+export function headlightTexture(size = 128) {
+  if (_headTex) return _headTex;
+  const c = canvas(size), g = c.getContext('2d'), r = size / 2;
+  g.save();
+  g.beginPath();
+  g.moveTo(size * .04, r - size * .04);
+  g.lineTo(size * .94, size * .08);
+  g.quadraticCurveTo(size * .98, r, size * .94, size * .92);
+  g.lineTo(size * .04, r + size * .04);
+  g.closePath();
+  const gr = g.createLinearGradient(size * .04, 0, size * .96, 0);
+  gr.addColorStop(0, 'rgba(220,250,255,.85)');
+  gr.addColorStop(.4, 'rgba(130,232,255,.42)');
+  gr.addColorStop(1, 'rgba(80,210,255,0)');
+  g.fillStyle = gr;
+  g.filter = 'blur(5px)';
+  g.fill();
+  g.restore();
+  const t = _headTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** Soft layered stylized cumulus cloud sprite texture for sky drift. */
+let _cloudTex = null;
+export function cloudTexture(size = 256) {
+  if (_cloudTex) return _cloudTex;
+  const w = size, h = Math.round(size * .55);
+  const c = canvas(w, h), g = c.getContext('2d');
+  const puffs = [
+    [.24, .66, .19], [.40, .48, .24], [.58, .44, .25], [.74, .60, .20], [.50, .64, .26], [.34, .68, .18], [.66, .68, .18],
+  ];
+  for (const [px, py, rad] of puffs) {
+    const cx = px * w, cy = py * h, rr = rad * w;
+    const gr = g.createRadialGradient(cx, cy - rr * .22, rr * .08, cx, cy, rr);
+    gr.addColorStop(0, 'rgba(255,255,255,.95)');
+    gr.addColorStop(.65, 'rgba(240,248,255,.72)');
+    gr.addColorStop(1, 'rgba(225,240,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.fill();
+  }
+  const t = _cloudTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}

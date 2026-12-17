@@ -38,9 +38,9 @@ function camVectors() {
 camVectors();
 const themeIsDay = n => n === 'day';
 const THEMES = {
-  day: {elev: 38, azi: 205, turb: 1.6, ray: 2.4, mie: .003, mieG: .8, exp: .55, sea: ['#0058a3', '#08bfc4', '#aee9ff'], fog: '#bfe3f2', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2},
-  sunset: {elev: 3.2, azi: 248, turb: 9, ray: 3, mie: .006, mieG: .92, exp: .45, sea: ['#173a63', '#2b8a9a', '#ffb98a'], fog: '#d9a07a', sun: '#ffbe85', hemi: ['#ffcfa8', '#2a2440', .9], dir: 2.4},
-  night: {night: true, elev: 24, azi: 200, exp: .85, sea: ['#041a33', '#0d4f73', '#3b3f8f'], fog: '#0c1330', sun: '#b8d4ff', hemi: ['#5a6ec0', '#0a0f22', .7], dir: .9},
+  day: {elev: 38, azi: 205, turb: 1.6, ray: 2.4, mie: .003, mieG: .8, exp: .55, sea: ['#0058a3', '#08bfc4', '#aee9ff'], fog: '#bfe3f2', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2, skyImg: 'sky'},
+  sunset: {elev: 3.2, azi: 248, turb: 9, ray: 3, mie: .006, mieG: .92, exp: .48, sea: ['#173a63', '#2b8a9a', '#ffb98a'], fog: '#e6a77e', sun: '#ffbe85', hemi: ['#ffcfa8', '#2a2440', .95], dir: 2.4, skyImg: 'sky-sunset'},
+  night: {night: true, elev: 24, azi: 200, exp: .88, sea: ['#041a33', '#0d4f73', '#3b3f8f'], fog: '#0c1330', sun: '#b8d4ff', hemi: ['#5a6ec0', '#0a0f22', .75], dir: .9},
 };
 const SW = {dx: 1, dz: 0, k: .075, w: -.6};   // wave sets run along the track, against the boats; wave number, speed (same as the sea shader)
 const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -54,7 +54,7 @@ const easeOut = k => 1 - Math.pow(1 - k, 3);
 const edgeCx = (px, pz, D, t) => { const k = RX + t * CAM_DIR.x; return px - (t * D - t * pz * CAM_DIR.z - pz * RZ) / (Math.abs(k) < .05 ? .05 * Math.sign(k || 1) : k); };
 
 export const SCENE = {
-  ok: false, boats: new Map(), anims: [], t: 0, unit: UNIT, drift: 0, cv: 0, pace: null,
+  ok: false, boats: new Map(), anims: [], t: 0, unit: UNIT, drift: 0, cv: 0, pace: null, _shake: {t0: 0, dur: 0, amp: 0},
   init(canvas, {getFree, tags, theme = 'day', quality = 'auto'}) {
     this.getFree = getFree; this.tagsEl = tags;
     try {
@@ -85,7 +85,8 @@ export const SCENE = {
   setYaw(deg, live = false) {   // live = the slider is still moving: skip the (heavier) sky + sun rebuild until it is released
     if (Math.abs(CAM.yaw - deg) > .01) {
       setCamYaw(deg); camVectors();
-      for (const B of this.boats.values()) B.boat.root.traverse(o => { if (o.userData.face) o.quaternion.copy(FACE_Q); });
+      const wy = -THREE.MathUtils.degToRad(CAM.yaw);
+      for (const B of this.boats.values()) B.boat.root.traverse(o => { if (o.userData.face) o.quaternion.copy(FACE_Q); if (o.userData.waterYaw) o.rotation.y = wy; });
     }
     if (!live && this.T && this.skyYaw !== CAM.yaw) { this.skyYaw = CAM.yaw; this.setTheme(this.themeName); }   // sky picture and sun follow the camera
   },
@@ -97,9 +98,9 @@ export const SCENE = {
     const phi = THREE.MathUtils.degToRad(90 - T.elev), th = THREE.MathUtils.degToRad(T.azi - SUN_TURN);
     this.sunDir.setFromSphericalCoords(1, phi, th);
     if (this.skyImg) { s.remove(this.skyImg); this.skyImg = null; }
-    if (themeIsDay(name)) {   // Ken's picture of sky and far islands (sea below the horizon hides under the water)
+    if (T.skyImg) {   // sky and far islands panorama for day and sunset
       const R = 2500, arc = 2.3, H = R * arc / 4, c = Math.atan2(-CAM_DIR.x, -CAM_DIR.z);   // centred on where the camera looks
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24, 1, true, c - arc / 2, arc), new THREE.MeshBasicMaterial({map: tex('sky'), side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false}));
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24, 1, true, c - arc / 2, arc), new THREE.MeshBasicMaterial({map: tex(T.skyImg), side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false}));
       m.geometry.translate(0, H * .67, 0); m.renderOrder = -1; this.skyImg = m; s.add(m);
     }
     if (!T.night) {
@@ -118,14 +119,14 @@ export const SCENE = {
     if (this.envRT) this.envRT.dispose();
     this.envRT = this.pmrem.fromScene(env, 0, .1, 6000); s.environment = this.envRT.texture;
     if (this.water) this.applyWaterTheme();
-    this.course.tone(T.night ? '#56638f' : T.sea[0] === '#173a63' ? '#ffd2b0' : '#ffffff');
-    for (const B of this.boats.values()) B.boat.setNight(!!T.night);
+    this.course.tone(T.night ? '#4e5d8c' : name === 'sunset' ? '#ffd0a8' : '#ffffff');
+    for (const B of this.boats.values()) B.boat.setTheme(this.themeName);
   },
   nightDome() {
     const g = new THREE.Group();
     const mat = new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec3 vP; void main(){ float h=clamp(vP.y,0.,1.); vec3 c=mix(vec3(.16,.12,.35),vec3(.01,.02,.08),pow(h,.45)); c+=vec3(.35,.1,.45)*pow(1.-h,8.)*.6; gl_FragColor=vec4(c,1.); }'});
+      fragmentShader: 'varying vec3 vP; void main(){ float h=clamp(vP.y,0.,1.); vec3 c=mix(vec3(.16,.12,.35),vec3(.01,.02,.08),pow(h,.45)); float aur=smoothstep(.04,.22,h)*(1.-smoothstep(.22,.46,h))*(.5+.5*sin(vP.x*4.+vP.z*3.)); c+=vec3(.10,.45,.62)*aur*.55+vec3(.38,.12,.52)*pow(1.-h,7.)*.65; gl_FragColor=vec4(c,1.); }'});
     g.add(new THREE.Mesh(new THREE.SphereGeometry(4500, 32, 16), mat));
     const n = 1400, p = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const v = new THREE.Vector3().setFromSphericalCoords(4300, Math.acos(rnd(.05, 1)), rnd(0, 6.28)); p.set([v.x, v.y, v.z], i * 3); }
@@ -138,6 +139,7 @@ export const SCENE = {
   setQuality(q) {
     this.quality = q;
     if (!this.water) { this.water = makeSea(this.normals); this.water.renderOrder = 0; this.scene.add(this.water); }
+    for (const B of this.boats.values()) B.boat.setQuality?.(q === 'low');
     this.applyWaterTheme(); this.resize();
   },
   applyWaterTheme() {
@@ -173,7 +175,7 @@ export const SCENE = {
       seen.add(p.pid);
       let B = this.boats.get(p.pid);
       if (!B) {
-        const boat = makeBoat(p.boat); boat.setNight(!!this.T.night); boat.root.scale.setScalar(BS); this.scene.add(boat.root);
+        const boat = makeBoat(p.boat); boat.setTheme(this.themeName); boat.setQuality?.(this.quality === 'low'); boat.root.scale.setScalar(BS); this.scene.add(boat.root);
         const tag = document.createElement('div'); tag.className = 'tag'; tag.innerHTML = '<span class="tp"></span><span class="tn"></span><span class="ti"></span>';
         this.tagsEl.append(tag);
         B = {boat, key: boatKey(p.boat) + ART.img, tag, x: p.prog * this.unit, tx: p.prog * this.unit, lx: p.prog * this.unit, z: this.laneZ(i, n), from: 0, to: 0, t0: 0, dur: 0, ph: Math.random() * 6, speed: 0, wake: 0, ripple: 0, spin: null, kind: '', name: ''};
@@ -181,7 +183,7 @@ export const SCENE = {
       }
       const bk = boatKey(p.boat) + ART.img;
       if (B.key !== bk) {   // the player changed boat in the garage: rebuild the model
-        const nb = makeBoat(p.boat); nb.setNight(!!this.T.night); nb.root.scale.setScalar(BS); nb.root.position.copy(B.boat.root.position);
+        const nb = makeBoat(p.boat); nb.setTheme(this.themeName); nb.setQuality?.(this.quality === 'low'); nb.root.scale.setScalar(BS); nb.root.position.copy(B.boat.root.position);
         this.scene.remove(B.boat.root); this.scene.add(nb.root); B.boat = nb; B.key = bk;
       }
       B.zT = this.laneZ(i, n);
@@ -202,6 +204,7 @@ export const SCENE = {
     const B = this.boats.get(pid); if (!B) return;
     B.from = B.tx; B.to = prog * this.unit; B.t0 = performance.now(); B.dur = Math.max(1, ms); B.kind = kind;
     if (kind === 'reset') { B.x = B.tx = B.from = B.to; B.dur = 0; }
+    else if (kind === 'boostFast' || kind === 'rocketBoost') { this.fx.boostBurst(B.x, .8, B.z, B.boat.color); }
   },
   snap(pid, prog) { const B = this.boats.get(pid); if (B) { B.x = B.tx = B.from = B.to = prog * this.unit; B.dur = 0; } this.anchor = null; },
   /** teacher setting: boat size in % (100 = the size before Dec 2026) */
@@ -253,7 +256,9 @@ export const SCENE = {
   /** rocket from one boat to another; resolves on impact */
   rocket(fromPid, toPid, blocked) {
     const A = this.boats.get(fromPid), B = this.boats.get(toPid); if (!A || !B) return Promise.resolve();
-    const pic = ART.img, m = pic ? new THREE.Sprite(new THREE.SpriteMaterial({map: tex('icon-rocket'), transparent: true, fog: false})) : makeRocket(); if (pic) m.scale.set(3.2, 3.2, 1); this.scene.add(m); const p0 = new THREE.Vector3(A.x + 1, 1.6, A.z);
+    const pic = ART.img, m = pic ? new THREE.Sprite(new THREE.SpriteMaterial({map: tex('rocket-fly'), transparent: true, fog: false})) : makeRocket();
+    if (pic) m.scale.set(4.2, 4.2 * 142 / 320, 1);
+    this.scene.add(m); const p0 = new THREE.Vector3(A.x + 1, 1.6, A.z);
     const dir = new THREE.Vector3(), prev = p0.clone(), X = new THREE.Vector3(1, 0, 0);
     return new Promise(res => this.anim(1150, k => {
       const p2 = new THREE.Vector3(B.x, 1.4, B.z), c = p0.clone().lerp(p2, .5); c.y += 7 + Math.abs(p2.x - p0.x) * .08;
@@ -285,6 +290,7 @@ export const SCENE = {
     }));
   },
   shieldFlash(pid) { const B = this.boats.get(pid); if (B && B.shield) { const s = B.shield; this.anim(500, k => s.material.uniforms.uC.value.setRGB(.24 + .76 * (1 - k), .9, 1)); } },
+  shake(amp = 1, ms = 550) { this._shake = {t0: performance.now(), dur: Math.max(1, ms), amp}; },
   celebrate(pid) {
     this.focus = pid; let n = 0;
     clearInterval(this.celT);
@@ -335,7 +341,7 @@ export const SCENE = {
   clearFx() { this.anims.length = 0; this.fx.p.length = 0; this.foam.list.length = 0; for (const B of this.boats.values()) { B.spin = null; } this.clearFocus(); },
   /* ---------- frame ---------- */
   frame() {
-    const now = performance.now(), dt = Math.min(.05, (now - this.last) / 1000); this.last = now; this.t += dt;
+    const now = performance.now(), rawDt = Math.max(0, (now - this.last) / 1000), dt = Math.min(.05, rawDt); this.last = now; this.t += dt;
     const t = this.t;
     // tracked animations
     for (let i = this.anims.length - 1; i >= 0; i--) {
@@ -370,16 +376,20 @@ export const SCENE = {
       B.speed = B.speed * .85 + ((B.x - lx) / Math.max(dt, .001)) * .15;
       B.z += (B.zT - B.z) * Math.min(1, dt * 3);
       const rs = Math.abs(B.speed), sp = rs + cv, fast = sp > 5.5;   // sp = speed through the water (own motion + the rolling sea)
+      const isSuperBoost = B.dur && (B.kind === 'boostFast' || B.kind === 'rocketBoost');
       const root = B.boat.root, body = B.boat.body, sw = this.swell(B.x, B.z);
       // bob on the sea: a gentle rocking all the time, bigger on a passing wave set. On the way down the hull only dips a little into the water,
       // so a high wave never swallows the boat picture
       const bob = Math.sin(t * 1.6 + B.ph) * .16 + Math.sin(t * .93 + B.ph * 1.7) * .08 + sw.s * sw.env * .75;
-      root.position.set(B.x, (bob > 0 ? bob : bob * .22) + (fast ? .12 : 0), B.z);
-      body.rotation.z = clamp(B.speed * .011 + cv * .004, -.05, .16) + Math.sin(t * 1.3 + B.ph) * .045 + sw.c * sw.env * .11;
+      const wy = (bob > 0 ? bob : bob * .22) + (fast ? .12 : 0) + (isSuperBoost ? .10 : 0);
+      root.position.set(B.x, wy, B.z);
+      B.boat.setWaterY?.(-wy, Math.max(0, wy));
+      body.rotation.z = clamp(B.speed * .011 + cv * .004 + (isSuperBoost ? .06 : 0), -.05, .20) + Math.sin(t * 1.3 + B.ph) * .045 + sw.c * sw.env * .11;
       body.rotation.x = Math.sin(t * 1.1 + B.ph * 2) * .06 + sw.s * sw.env * .04;
       if (B.spin) {
         const k = clamp((now - B.spin.t0) / B.spin.dur, 0, 1);
         root.rotation.y = easeOut(k) * Math.PI * 2 * B.spin.turns; root.position.y += Math.sin(k * Math.PI) * 1.4;
+        B.boat.setWaterY?.(-root.position.y, Math.max(0, root.position.y));
         if (k >= 1) { B.spin = null; root.rotation.y = 0; }
       }
       B.boat.wave(t + B.ph, rs + cv * .3, this.unit * .27);
@@ -390,12 +400,16 @@ export const SCENE = {
           B.wake -= 1; const sx = B.x - BOAT_LEN * BS / 2 - .3;
           const tr = B.boat.cfg.trail, rgb = tr === 'rainbow' ? hue((t * .35 + B.ph) % 1) : null;
           this.foam.add({x: sx + rnd(-.3, .3), z: B.z + rnd(-.2, .2), s0: 1.1, s1: 2.6 + sp * .08, life: 2.1, a: clamp(.25 + sp * .05, .25, .75) * (rgb ? 1.2 : 1), rgb});
-          if (tr === 'sparkle') this.fx.add({x: sx, y: .5, z: B.z + rnd(-.5, .5), vx: rnd(-1, 0), vy: rnd(1, 3), vz: rnd(-1, 1), life: rnd(.6, 1.1), size: rnd(.2, .4), color: Math.random() < .5 ? '#fff6a8' : '#ffffff', g: 3, a: 1});
+          if (tr === 'sparkle') this.fx.add({x: sx, y: .5, z: B.z + rnd(-.5, .5), vx: rnd(-1, 0), vy: rnd(1, 3), vz: rnd(-1, 1), life: rnd(.6, 1.1), size: rnd(.32, .56), color: Math.random() < .5 ? '#fff6a8' : '#ffffff', g: 3, a: 1, shape: 1});
           for (const s of [-1, 1]) this.foam.add({x: B.x - .4, z: B.z + s * 1.5, vx: -sp * .05, vz: s * (1 + sp * .12), s0: 1.2, s1: 3.4, life: 2.4, a: clamp(.18 + sp * .04, .18, .6)});
         }
         if (fast) {
           if (Math.random() < sp * dt * 2.2) for (const s of [-1, 1]) this.fx.add({x: B.x + 1.2, y: .25, z: B.z + s * .9, vx: rnd(-1, 1), vy: rnd(1.5, 3.5), vz: s * rnd(1.5, 3.5), life: rnd(.4, .8), size: rnd(.25, .5), color: '#f0fbff', g: 12, a: .8});
           if (sp > 7 && Math.random() < dt * sp * 1.6) this.fx.add({x: B.x - BOAT_LEN * BS / 2 - .6, y: .4, z: B.z, vx: -sp * .35, vy: rnd(3, 6), vz: rnd(-.8, .8), life: rnd(.6, 1), size: rnd(.4, .8), color: '#ffffff', g: 10, a: .7});
+        }
+        if (isSuperBoost) {
+          if (Math.random() < dt * 24) this.fx.add({x: B.x - BOAT_LEN * BS / 2 - .3, y: .5, z: B.z + rnd(-.3, .3), vx: -sp * .3, vy: rnd(.6, 2.2), vz: rnd(-.6, .6), life: rnd(.35, .65), size: rnd(.35, .65), color: '#ffd04a', color2: '#ff5222', g: 2, a: .9, shape: 1});
+          if (Math.random() < dt * 16) for (const s of [-1, 1]) this.fx.add({x: B.x + 1.4, y: .3, z: B.z + s * .8, vx: rnd(-.5, .8), vy: rnd(2.4, 5), vz: s * rnd(1.8, 4), life: rnd(.35, .7), size: rnd(.3, .55), color: '#ffffff', g: 12, a: .85});
         }
         if (B.kind === 'slow' && B.dur && Math.random() < dt * 8) this.fx.smoke(B.x - BOAT_LEN * BS / 2 - .2, .9, B.z, 1, '#555');
       } else if ((B.ripple -= dt) < 0) { B.ripple = rnd(1.2, 2.2); this.foam.add({x: B.x, z: B.z, s0: 3.5, s1: 6, life: 2, a: .12}); }
@@ -410,11 +424,11 @@ export const SCENE = {
       this.box.userData.box.rotation.set(t * .6, t * .9, 0); this.box.userData.halo.rotation.z = t;
     }
     this.fx.update(dt); this.foam.update(dt, cv);
-    this.course.setDrift(this.drift, this.scene, cv);
+    this.course.setDrift(this.drift, this.scene, cv); this.course.update(t, !!this.T.night);
     this.water.material.uniforms.uT.value += dt; this.water.material.uniforms.uDrift.value = this.drift; this.wT = this.water.material.uniforms.uT.value;
     this.water.material.uniforms.uTexAmt.value = ART.img && tex('water', {repeat: true}).userData.ready ? this.texAmt : 0;
     if (this.skyImg) { this.skyImg.visible = ART.img && !!this.skyImg.material.map.userData.ready; this.skyImg.position.set(this.cam.position.x, 0, this.cam.position.z); }
-    this.updateCamera(dt, minX, maxX);
+    this.updateCamera(Math.min(.5, rawDt), minX, maxX);
     this.r.render(this.scene, this.cam);
     this.updateTags();
     this.checkFps(dt);
@@ -475,7 +489,7 @@ export const SCENE = {
       cx = a > b ? (a + b) / 2 : clamp(cx, a, b);
       if (vw.manual) vw.x = cx;
     }
-    const k = Math.min(1, dt * (this.dragging ? 22 : vw.manual && !fb ? 8 : 1.8));
+    const k = 1 - Math.exp(-(this.dragging ? 22 : vw.manual && !fb ? 8 : 1.8) * dt);
     if (vw.manual || fb) oyT = 0; this.oyPx = (this.oyPx || 0) + (oyT - (this.oyPx || 0)) * k;
     this.camD += (want - this.camD) * k;
     if (this.scene.fog) { this.scene.fog.near = Math.max(260, this.camD * 1.1); this.scene.fog.far = this.scene.fog.near + 1140; }   // zoomed far out: keep the boats clear
@@ -483,6 +497,17 @@ export const SCENE = {
     this.camT.x += (cx - this.camT.x) * k; this.camT.z += ((fb ? fb.z : 0) - this.camT.z) * k;
     const dir = CAM_DIR;
     cam.position.copy(this.camT).addScaledVector(dir, this.camD);
+    if (this._shake.dur > 0) {
+      const sk = (performance.now() - this._shake.t0) / this._shake.dur;
+      if (sk >= 1) this._shake.dur = 0;
+      else {
+        const amp = this._shake.amp * (1 - sk) * (1 - sk), tt = sk * 28;
+        const sx = Math.sin(tt * 1.7) * amp, sy = Math.cos(tt * 2.3) * amp * .75;
+        cam.position.x += RX * sx + UP.x * sy;
+        cam.position.y += UP.y * sy;
+        cam.position.z += RZ * sx + UP.z * sy;
+      }
+    }
     cam.lookAt(this.camT);
     cam.updateProjectionMatrix();
     this.sunL.position.copy(this.camT).addScaledVector(this.sunDir, 200); this.sunL.target.position.copy(this.camT);

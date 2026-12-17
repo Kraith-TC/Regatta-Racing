@@ -47,13 +47,14 @@ export function makeSea(normals) {
         vec3 water = mix(uShallow, uDeep, clamp(.18 + .5 * (1. - V.y) + .45 * far + n.x * .22, 0., 1.));
         water *= .9 + .2 * smoothstep(-.25, .25, n.z + n.x);
         vec2 tp = wp * .05; vec3 img = (texture2D(uTex, tp + vec2(uT * .006, uT * .004)).rgb + texture2D(uTex, tp * .43 + vec2(-uT * .004, uT * .005) + .37).rgb) * .5;
-        water = mix(water, img * uTexMul, uTexAmt * clamp(1. - dist / 900., .25, 1.));
-        vec3 col = mix(water, uSky, clamp(fres * .7, 0., .55));
+        water = mix(water, img * uTexMul, clamp(uTexAmt * 1.2, 0., .55) * clamp(1. - dist / 850., .2, 1.));
+        vec3 col = mix(water, uSky, clamp(fres * .72, 0., .58));
         vec3 R = reflect(-V, n);
         float s = max(dot(R, normalize(uSunDir)), 0.);
-        col += uSun * (pow(s, 180.) * 2.2 + pow(s, 24.) * .18) * uGlint;
-        float sparkle = smoothstep(.985, 1., n2.y * n1.y) * clamp(1. - dist / 260., 0., 1.);
-        col += vec3(sparkle * .5);
+        col += uSun * (pow(s, 180.) * 2.4 + pow(s, 28.) * .28 + pow(s, 8.) * .07) * uGlint;
+        float sparkle = smoothstep(.984, 1., n2.y * n1.y) * clamp(1. - dist / 260., 0., 1.);
+        float streak = smoothstep(.86, .99, n1.y * n2.x * 1.15) * clamp(1. - dist / 240., 0., 1.) * .14;
+        col += vec3(sparkle * .55 + streak);
         float lace = texture2D(uN, wp * .02 + vec2(uT * .01, 0.)).x;   // broken-up foam on the wave crest
         col = mix(col, vec3(1.), clamp(crest * (.3 + .55 * smoothstep(.4, .75, lace)), 0., .85));
         gl_FragColor = vec4(col, 1.);

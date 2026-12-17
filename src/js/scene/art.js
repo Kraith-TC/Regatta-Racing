@@ -15,10 +15,15 @@ import shark from '../../../assets/images/bow-shark.webp';
 import dragon from '../../../assets/images/bow-dragon.webp';
 import twin from '../../../assets/images/back-twin.webp';
 import rocket from '../../../assets/images/icon-rocket.webp';
+import shield from '../../../assets/images/icon-shield.webp';
 import splash from '../../../assets/images/splash.webp';
 import island from '../../../assets/images/island-1.webp';
+import island2 from '../../../assets/images/island-2.webp';
+import island3 from '../../../assets/images/island-3.webp';
 import banner from '../../../assets/images/banner-finish.webp';
+import bannerStart from '../../../assets/images/banner-start.webp';
 import sky from '../../../assets/images/sky.webp';
+import skySunset from '../../../assets/images/sky-sunset.webp';
 import foam from '../../../assets/images/foam.webp';
 import water from '../../../assets/images/water.webp';
 
@@ -80,8 +85,8 @@ import i_back_nitro_ from '../../../assets/images/back-nitro.webp';
 import i_back_v8_ from '../../../assets/images/back-v8.webp';
 import i_back_eco_ from '../../../assets/images/back-eco.webp';
 
-const URL = {'hat-wizard': i_hat_wizard_, 'hat-nonla': i_hat_nonla_, 'hat-astronaut': i_hat_astronaut_, 'hat-dino': i_hat_dino_, 'hat-shark': i_hat_shark_, 'hat-cowboy': i_hat_cowboy_, 'hat-straw': i_hat_straw_, 'hat-viking': i_hat_viking_, 'hat-party': i_hat_party_, 'hat-captain': i_hat_captain_, 'hat-grad': i_hat_grad_, 'hat-propeller': i_hat_propeller_, 'bow-narwhal': i_bow_narwhal_, 'bow-tiger': i_bow_tiger_, 'bow-hammerhead': i_bow_hammerhead_, 'bow-dolphin': i_bow_dolphin_, 'bow-penguin': i_bow_penguin_, 'bow-icebreaker': i_bow_icebreaker_, 'bow-cannon': i_bow_cannon_, 'bow-lotus': i_bow_lotus_, 'bow-ram': i_bow_ram_, 'bow-unicorn': i_bow_unicorn_, 'bow-swordfish': i_bow_swordfish_, 'bow-croc': i_bow_croc_, 'back-jet': i_back_jet_, 'back-rocket': i_back_rocket_, 'back-paddle': i_back_paddle_, 'back-dragontail': i_back_dragontail_, 'back-outboard': i_back_outboard_, 'back-pedal': i_back_pedal_, 'back-ice': i_back_ice_, 'back-gold': i_back_gold_, 'back-hover': i_back_hover_, 'back-nitro': i_back_nitro_, 'back-v8': i_back_v8_, 'back-eco': i_back_eco_, 'icon-mine': i_icon_mine, 'boom': i_boom, 'rocket-fly': i_rocket_fly, 'trophy': i_trophy, 'podium': i_podium, 'medal-silver': i_medal_silver, 'medal-bronze': i_medal_bronze, 'hat-crown': i_hat_crown, 'hat-pirate': i_hat_pirate, 'hat-cap': i_hat_cap, 'hat-helmet': i_hat_helmet, 'back-fan': i_back_fan, 'flag-star': i_flag_star, 'flag-heart': i_flag_heart, 'flag-bolt': i_flag_bolt, 'flag-smile': i_flag_smile, 'flag-crown': i_flag_crown, 'flag-anchor': i_flag_anchor, 'flag-paw': i_flag_paw, 'flag-music': i_flag_music, 'boat-speed': speed, 'boat-boost': boost, 'boat-cat': cat, 'boat-jetski': jetski, 'boat-sail': sail, 'boat-duck': duck,
-  'bow-shark': shark, 'bow-dragon': dragon, 'back-twin': twin, 'icon-rocket': rocket, splash, 'island-1': island, 'banner-finish': banner, sky, water, foam};
+const URL = {'hat-wizard': i_hat_wizard_, 'hat-nonla': i_hat_nonla_, 'hat-astronaut': i_hat_astronaut_, 'hat-dino': i_hat_dino_, 'hat-shark': i_hat_shark_, 'hat-cowboy': i_hat_cowboy_, 'hat-straw': i_hat_straw_, 'hat-viking': i_hat_viking_, 'hat-party': i_hat_party_, 'hat-captain': i_hat_captain_, 'hat-grad': i_hat_grad_, 'hat-propeller': i_hat_propeller_, 'bow-narwhal': i_bow_narwhal_, 'bow-tiger': i_bow_tiger_, 'bow-hammerhead': i_bow_hammerhead_, 'bow-dolphin': i_bow_dolphin_, 'bow-penguin': i_bow_penguin_, 'bow-icebreaker': i_bow_icebreaker_, 'bow-cannon': i_bow_cannon_, 'bow-lotus': i_bow_lotus_, 'bow-ram': i_bow_ram_, 'bow-unicorn': i_bow_unicorn_, 'bow-swordfish': i_bow_swordfish_, 'bow-croc': i_bow_croc_, 'back-jet': i_back_jet_, 'back-rocket': i_back_rocket_, 'back-paddle': i_back_paddle_, 'back-dragontail': i_back_dragontail_, 'back-outboard': i_back_outboard_, 'back-pedal': i_back_pedal_, 'back-ice': i_back_ice_, 'back-gold': i_back_gold_, 'back-hover': i_back_hover_, 'back-nitro': i_back_nitro_, 'back-v8': i_back_v8_, 'back-eco': i_back_eco_, 'icon-mine': i_icon_mine, 'icon-shield': shield, 'boom': i_boom, 'rocket-fly': i_rocket_fly, 'trophy': i_trophy, 'podium': i_podium, 'medal-silver': i_medal_silver, 'medal-bronze': i_medal_bronze, 'hat-crown': i_hat_crown, 'hat-pirate': i_hat_pirate, 'hat-cap': i_hat_cap, 'hat-helmet': i_hat_helmet, 'back-fan': i_back_fan, 'flag-star': i_flag_star, 'flag-heart': i_flag_heart, 'flag-bolt': i_flag_bolt, 'flag-smile': i_flag_smile, 'flag-crown': i_flag_crown, 'flag-anchor': i_flag_anchor, 'flag-paw': i_flag_paw, 'flag-music': i_flag_music, 'boat-speed': speed, 'boat-boost': boost, 'boat-cat': cat, 'boat-jetski': jetski, 'boat-sail': sail, 'boat-duck': duck,
+  'bow-shark': shark, 'bow-dragon': dragon, 'back-twin': twin, 'icon-rocket': rocket, splash, 'island-1': island, 'island-2': island2, 'island-3': island3, 'banner-finish': banner, 'banner-start': bannerStart, sky, 'sky-sunset': skySunset, water, foam};
 const cache = {};
 /** shared art switch: true = pictures, false = the 3D models built from code */
 export const ART = {img: true};
