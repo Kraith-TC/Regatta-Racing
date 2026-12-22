@@ -58,6 +58,7 @@ export const UI = {
     $('#lobby').classList.toggle('hide', !lobby);
     $('#qPanel').classList.toggle('hide', lobby || ph === 'countdown' || S().qi < 0);
     if (lobby) this.renderLobby(); else if (S().qi >= 0) this.renderQuestion();
+    this.renderLateQr(lobby);
     this.renderBoard(); this.renderMini();
     $('#msg').classList.add('hide');
     this.hardGlow(S().hard && ph === 'question');
@@ -121,10 +122,35 @@ export const UI = {
     if (!list.length) box.append(el('div', {class: 'info', text: t('noPlayers')}));
     box.append(...cards);
   },
+  renderLateQr(lobby) {
+    const box = $('#lateQr'); if (!box) return;
+    const link = phoneLink();
+    const show = !lobby && !!link;
+    box.classList.toggle('hide', !show);
+    if (!show) return;
+    if (this._lqrFor !== link) { this._lqrFor = link; $('#lateQrSvg').innerHTML = qrSVG(link); }
+    $('#lateQrCode').textContent = P().room || '';
+    $('#lateQrLbl').textContent = t('qrLate');
+  },
   /** click the QR: big view for the back of the class; click again or Esc closes */
   initQrZoom() {
     const z = $('#qrZoom'), close = () => z.classList.add('hide');
-    $('.lb-qr').onclick = () => { const link = phoneLink(); if (!link) return; $('#qrBig').innerHTML = qrSVG(link); $('#qzCode').textContent = (P().room || ''); $('#qzLink').textContent = link.replace(/^https?:\/\//, '').replace(/[?#].*$/, ''); z.classList.remove('hide'); };
+    let scale = 1;
+    const setScale = v => { scale = clamp(v, .55, 1.45); z.style.setProperty('--qz', scale.toFixed(2)); };
+    const open = (link = phoneLink(), room = P().room || '') => {
+      if (!link) return;
+      $('#qrBig').innerHTML = qrSVG(link);
+      $('#qzCode').textContent = room;
+      $('#qzLink').textContent = link.replace(/^https?:\/\//, '').replace(/[?#].*$/, '');
+      setScale(1);
+      z.classList.remove('hide');
+    };
+    this.openQrZoom = open;
+    const lb = $('.lb-qr'); if (lb) lb.onclick = () => open();
+    const lq = $('#lateQr'); if (lq) lq.onclick = () => open();
+    const zin = $('#qzIn'), zout = $('#qzOut');
+    if (zin) { zin.onclick = e => { e.stopPropagation(); setScale(scale + .2); }; zin.title = t('qrZoomIn'); }
+    if (zout) { zout.onclick = e => { e.stopPropagation(); setScale(scale - .2); }; zout.title = t('qrZoomOut'); }
     z.onclick = close; addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   },
   renderQuestion() {

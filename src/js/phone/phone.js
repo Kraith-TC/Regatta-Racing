@@ -103,6 +103,7 @@ function onMsg(m) {
   if (m.lang) { setLang(m.lang); texts(); }
   switch (m.t) {
     case 'hello': {
+      if (PH.pendingJoin) { const pj = PH.pendingJoin; PH.pendingJoin = null; send({t: 'join', pid: pj.pid, name: pj.name, boat: LS.get(BKEY, null)}); break; }
       const saved = LS.get(KEY, null);
       if (saved && saved.pid && saved.sid === m.sid) { PH.pid = saved.pid; PH.name = saved.name; send({t: 'join', pid: PH.pid, name: PH.name, boat: LS.get(BKEY, null)}); }
       else { if (saved) LS.del(KEY); show('phJoin'); top(); }
@@ -145,7 +146,7 @@ function question(m) {
   PH.q = m; PH.locked = false; PH.paused = !!m.paused; PH.dur = Math.max(1, m.remain); PH.deadline = performance.now() + m.remain;
   $('#phQn').textContent = `${t('q')} ${m.n}/${m.total}`;
   $('#phHard').classList.toggle('hide', !m.hard); $('#phHard').textContent = '🎁 ' + t('hard');
-  $('#phQt').textContent = m.text; $('#phQm').textContent = '';
+  $('#phQt').textContent = m.text; $('#phQm').textContent = PH.paused ? t('pPaused') : '';
   const box = $('#phOpts'); box.innerHTML = '';
   if (m.typed) {
     box.className = 'typed';
@@ -210,6 +211,8 @@ export function initPhone() {
     if (!n) { $('#phNameIn').focus(); $('#phNameIn').style.borderColor = '#ff4d5e'; return; }
     snd('tap'); PH.name = n; PH.pid = PH.pid || ('p_' + mkCode(10));
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+    if (!PH.conn || !PH.conn.open) { PH.pendingJoin = {pid: PH.pid, name: n}; connect(); return; }
+    PH.pendingJoin = null;
     send({t: 'join', pid: PH.pid, name: n, boat: LS.get(BKEY, null)});
   };
   $('#phNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#phGo').click(); });

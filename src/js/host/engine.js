@@ -48,7 +48,7 @@ export function addPlayer(pid, name, bot = false, boat = null) {
   const lane = freeLane(); if (lane < 0) return null;
   p = s.players[pid] = {name, lane, prog: 0, item: null, shield: -1, correct: 0, online: true, bot, av: AVATARS[lane % AVATARS.length], joinedAt: Date.now(), last: null};
   { const used = takenColors(pid); const c1 = BOAT_COLORS.find(c => !used.includes(c)) || BOAT_COLORS[lane % BOAT_COLORS.length]; p.boat = boat && P().garage !== false ? fitBoat(pid, boat) : (bot ? randomBoat(c1) : cleanBoat({...randomBoat(c1), c1})); if (!boat) p.boat.c1 = c1; }
-  if (s.phase !== 'lobby') { const r = ranking().filter(id => id !== pid); const tail = r.length ? Math.min(...r.map(id => s.players[id].prog)) : 0; p.prog = tail; }   // late joiner starts with the last boat
+  if (s.phase !== 'lobby') { p.prog = 0; p.late = true; }   // late joiner starts at 0 hidden progress; rank is calculated from hidden score
   syncScene(); return p;
 }
 export function removePlayer(pid) {

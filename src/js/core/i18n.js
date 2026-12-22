@@ -4,7 +4,7 @@
 const D = {
   en: {
     title: 'Answer Regatta', sub: 'Answer fast, sail first!',
-    join: 'Join the race', scan: 'Scan the QR or open', room: 'Room', players: 'Sailors',
+    join: 'Join the race', scan: 'Scan the QR or open', qrLate: 'Scan to join', qrZoomIn: 'Zoom in QR', qrZoomOut: 'Zoom out QR', room: 'Room', players: 'Sailors',
     noPlayers: 'Waiting for sailors…', start: 'Start race', next: 'Next', pause: 'Pause', resume: 'Resume',
     skip: 'Show answer', end: 'End race', newGame: 'New race', undo: 'Undo', settings: 'Settings', howto: 'How to play',
     size: 'Display size', full: 'Fullscreen', mute: 'Sound', fix: 'Sailors', lang: 'Tiếng Việt',
@@ -61,7 +61,7 @@ const D = {
   },
   vi: {
     title: 'Answer Regatta', sub: 'Trả lời nhanh, về đích trước!',
-    join: 'Tham gia cuộc đua', scan: 'Quét mã QR hoặc mở', room: 'Phòng', players: 'Thủy thủ',
+    join: 'Tham gia cuộc đua', scan: 'Quét mã QR hoặc mở', qrLate: 'Quét để vào muộn', qrZoomIn: 'Phóng to QR', qrZoomOut: 'Thu nhỏ QR', room: 'Phòng', players: 'Thủy thủ',
     noPlayers: 'Đang chờ người chơi…', start: 'Bắt đầu đua', next: 'Câu tiếp', pause: 'Tạm dừng', resume: 'Tiếp tục',
     skip: 'Hiện đáp án', end: 'Kết thúc', newGame: 'Ván mới', undo: 'Hoàn tác', settings: 'Cài đặt', howto: 'Cách chơi',
     size: 'Cỡ hiển thị', full: 'Toàn màn hình', mute: 'Âm thanh', fix: 'Người chơi', lang: 'English',
