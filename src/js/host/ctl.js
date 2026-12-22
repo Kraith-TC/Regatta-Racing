@@ -3,7 +3,7 @@
    Commands go over BroadcastChannel; settings go through localStorage.
    ============================================================ */
 import {G} from './state.js';
-import {$, $$, el, clamp} from '../core/util.js';
+import {$, $$, el} from '../core/util.js';
 import {t, setLang, getLang} from '../core/i18n.js';
 import {qrSVG} from '../core/qr.js';
 import {ITEMS} from '../core/config.js';
@@ -14,7 +14,7 @@ import {saveP, loadPrefs} from './state.js';
 import {CLOUD, startCloud, reconfig} from '../net/cloud.js';
 import {openTvWindow} from './twoscreen.js';
 
-let CHN = null, SNAP = null, lastSnapAt = 0, TV = null, ctQrFor = '', ctQrZoom = 1;
+let CHN = null, SNAP = null, lastSnapAt = 0, TV = null, ctQrFor = '';
 const cmd = (c, extra) => CHN && CHN.postMessage({t: 'cmd', c, ...extra});
 const toggleFull = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.(); };
 const hasBots = s => !!s && s.players.some(p => p.bot);
@@ -50,9 +50,9 @@ function render() {
     $('#ctQrLbl').textContent = t('qrLate');
     $('#ctQrIn').title = t('qrZoomIn');
     $('#ctQrOut').title = t('qrZoomOut');
-    $('#ctQrIn').disabled = ctQrZoom >= 2.2;
-    $('#ctQrOut').disabled = ctQrZoom <= 0.7;
-    $('#ctQrBox').style.setProperty('--cqz', ctQrZoom.toFixed(2));
+    $('#ctQrBox').classList.toggle('on', !!s.qrZoom);
+    $('#ctQrIn').disabled = !live || (!!s.qrZoom && (s.qrScale || 1) >= 1.45);
+    $('#ctQrOut').disabled = !live || !s.qrZoom;
   }
   $('#ctQt').textContent = s.phase === 'lobby' ? t('join') : s.q;
   $('#ctAns').textContent = s.phase === 'lobby' ? '' : '✔ ' + s.ans;
@@ -106,11 +106,9 @@ export function initCtl() {
   $('#ctAcct').onclick = () => openSettings('acct');
   $('#ctHow').onclick = () => showHowto(0);
   $('#ctSize').onclick = () => openSize(); makeDraggable($('#sizeP'), $('#sizeP .drag'));
-  UI.initQrZoom();
-  const setCtQrZoom = v => { ctQrZoom = clamp(v, 0.7, 2.2); $('#ctQrBox').style.setProperty('--cqz', ctQrZoom.toFixed(2)); $('#ctQrIn').disabled = ctQrZoom >= 2.2; $('#ctQrOut').disabled = ctQrZoom <= 0.7; };
-  $('#ctQr').onclick = () => { if (SNAP && SNAP.link) UI.openQrZoom(SNAP.link, SNAP.room || ''); };
-  $('#ctQrIn').onclick = () => setCtQrZoom(ctQrZoom + 0.3);
-  $('#ctQrOut').onclick = () => setCtQrZoom(ctQrZoom - 0.3);
+  $('#ctQr').onclick = () => cmd('qr', {act: 'toggle'});
+  $('#ctQrIn').onclick = () => cmd('qr', {act: 'in'});
+  $('#ctQrOut').onclick = () => cmd('qr', {act: 'out'});
   $('#ctPlayers').onclick = () => { $('#players').classList.remove('hide'); $('#plBody').dataset.sig = ''; renderPlayers(); };
   $('#ctFull').onclick = toggleFull;   // fullscreen for this (teacher) tab; the TV tab uses F on its own window
   $('#ctMute').onclick = () => cmd('mute');

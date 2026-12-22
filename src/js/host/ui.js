@@ -133,10 +133,14 @@ export const UI = {
     $('#lateQrLbl').textContent = t('qrLate');
   },
   /** click the QR: big view for the back of the class; click again or Esc closes */
+  _qrScale: 1,
   initQrZoom() {
     const z = $('#qrZoom'), close = () => z.classList.add('hide');
-    let scale = 1;
-    const setScale = v => { scale = clamp(v, .55, 1.45); z.style.setProperty('--qz', scale.toFixed(2)); };
+    const setScale = v => {
+      this._qrScale = clamp(v, .55, 1.45);
+      z.style.setProperty('--qz', this._qrScale.toFixed(2));
+      const b = $('#qrBig'); if (b) b.style.width = `${Math.round(Math.min(innerHeight * .64, innerWidth * .7) * this._qrScale)}px`;
+    };
     const open = (link = phoneLink(), room = P().room || '') => {
       if (!link) return;
       $('#qrBig').innerHTML = qrSVG(link);
@@ -145,12 +149,17 @@ export const UI = {
       setScale(1);
       z.classList.remove('hide');
     };
-    this.openQrZoom = open;
+    const toggle = () => { if (z.classList.contains('hide')) open(); else close(); };
+    const step = d => {
+      if (d > 0) { if (z.classList.contains('hide')) open(); else setScale(this._qrScale + d); }
+      else if (!z.classList.contains('hide')) { if (this._qrScale <= .65) close(); else setScale(this._qrScale + d); }
+    };
+    this.openQrZoom = open; this.closeQrZoom = close; this.toggleQrZoom = toggle; this.stepQrZoom = step;
     const lb = $('.lb-qr'); if (lb) lb.onclick = () => open();
     const lq = $('#lateQr'); if (lq) lq.onclick = () => open();
     const zin = $('#qzIn'), zout = $('#qzOut');
-    if (zin) { zin.onclick = e => { e.stopPropagation(); setScale(scale + .2); }; zin.title = t('qrZoomIn'); }
-    if (zout) { zout.onclick = e => { e.stopPropagation(); setScale(scale - .2); }; zout.title = t('qrZoomOut'); }
+    if (zin) { zin.onclick = e => { e.stopPropagation(); step(.2); }; zin.title = t('qrZoomIn'); }
+    if (zout) { zout.onclick = e => { e.stopPropagation(); step(-.2); }; zout.title = t('qrZoomOut'); }
     z.onclick = close; addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   },
   renderQuestion() {
