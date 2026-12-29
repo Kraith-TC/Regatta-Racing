@@ -8,7 +8,7 @@ import {G, saveP, loadPrefs} from './state.js';
 import {DEF, SND_CATS, ITEMS, GAME, SAMPLE_BANK} from '../core/config.js';
 import {$, el, clamp, download, fileToDataURL, mkCode} from '../core/util.js';
 import {t} from '../core/i18n.js';
-import {parseBank, bankToCSV} from '../core/questions.js';
+import {parseBank, bankToCSV, parseTypedAnswer} from '../core/questions.js';
 import {AU} from '../core/audio.js';
 import {MUSIC} from '../core/music.js';
 import {SCENE} from '../scene/scene.js';
@@ -29,7 +29,9 @@ question,correct,wrong1,wrong2,wrong3,hard
 Quy tắc:
 1. Câu trắc nghiệm: điền đáp án đúng vào cột correct, 3 đáp án gây nhiễu vào wrong1, wrong2, wrong3.
 2. Câu Đúng/Sai: cột correct ghi True hoặc False, cột wrong1 ghi từ còn lại, để trống wrong2 và wrong3.
-3. Câu điền từ (có dấu ___ trong câu hỏi): ghi đáp án đúng vào cột correct (nhiều đáp án ngăn bằng /), để trống wrong1, wrong2, wrong3.
+3. Câu điền từ (có dấu ___ trong câu hỏi):
+   - 1 chỗ trống: ghi đáp án đúng vào cột correct (nhiều đáp án thay thế ngăn bằng /), để trống wrong1, wrong2, wrong3.
+   - 2 chỗ trống trở lên (ví dụ "How long ___ you ___ (know)...?"): ngăn đáp án từng chỗ trống bằng dấu ; (ví dụ: have; known hoặc didn't go / did not go; stayed), để trống wrong1, wrong2, wrong3.
 4. Cột hard: đánh dấu x cho khoảng 25% câu nâng cao (để mở hộp vật phẩm), các câu thường để trống.
 5. Nếu câu hỏi có dấu phẩy thì bọc câu đó trong dấu ngoặc kép "...". Chỉ xuất nội dung CSV trong khung code để tôi copy dán thẳng vào game.
 
@@ -338,10 +340,13 @@ function tabQ(p) {
 
         const ansBox = el('div', {class: 'qans-box ' + kind});
         if (kind === 'gap') {
-          const aIn = el('input', {class: 'tin qok-in', value: (item.answers || item.opts).join(' / '), placeholder: t('qGapPh')});
+          const curVal = item.blanks && item.blanks.length > 1
+            ? item.blanks.map(al => al.join(' / ')).join('; ')
+            : (item.answers || item.opts).join(' / ');
+          const aIn = el('input', {class: 'tin qok-in', value: curVal, placeholder: t('qGapPh') + ' (2 blanks: have; known)'});
           aIn.onchange = () => {
-            const al = aIn.value.split('/').map(s => s.trim()).filter(Boolean);
-            if (al.length) { item.answers = al; item.opts = [al[0]]; commitQs(false); }
+            const parsed = parseTypedAnswer(aIn.value);
+            if (parsed.opts[0]) { Object.assign(item, parsed); commitQs(false); }
           };
           ansBox.append(aIn);
         } else if (kind === 'tf') {

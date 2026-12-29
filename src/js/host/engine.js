@@ -8,7 +8,7 @@
 import {G, saveS, freshState, ranking, rankOf, freeLane, laneOrder} from './state.js';
 import {ITEMS, AVATARS, MAX_PLAYERS, BOAT_COLORS} from '../core/config.js';
 import {cleanBoat, randomBoat} from '../core/garage.js';
-import {typedOk, optOrder} from '../core/questions.js';
+import {typedOk, optOrder, formatTypedAnswer, numberBlanks} from '../core/questions.js';
 import {shuffle, mkCode, rnd, clamp} from '../core/util.js';
 import {AU} from '../core/audio.js';
 import {t} from '../core/i18n.js';
@@ -134,7 +134,8 @@ export function nextQuestion() {
 export function qPayload(pid) {
   const s = S(), q = curQ(); if (!q) return null;
   const perm = s.perm || q.opts.map((_, i) => i);
-  return {t: 'q', qi: s.qi, n: s.qi + 1, total: s.order.length, text: q.q, typed: !!q.typed, hard: s.hard,
+  const blanks = q.typed ? (q.blanks ? q.blanks.length : 1) : 0;
+  return {t: 'q', qi: s.qi, n: s.qi + 1, total: s.order.length, text: numberBlanks(q.q, blanks), typed: !!q.typed, blanks, hard: s.hard,
     opts: q.typed ? [] : perm.map(i => [i, q.opts[i]]), remain: remaining(), paused: s.paused, ...meFor(pid)};
 }
 export function remaining() { const s = S(); return s.paused ? s.pausedLeft : Math.max(0, s.qDur - (now() - s.qStart)); }
@@ -151,7 +152,7 @@ export function onAnswer(pid, qi, c, text) {
   if (!p || s.phase !== 'question' || qi !== s.qi || s.ans[pid] || s.paused) return;
   const q = curQ(); let ok;
   if (q.typed) ok = typedOk(q, text); else ok = +c === 0;
-  s.ans[pid] = {ok, t: now() - s.qStart, c: q.typed ? String(text || '').slice(0, 80) : +c};
+  s.ans[pid] = {ok, t: now() - s.qStart, c: q.typed ? String(text || '').slice(0, 160) : +c};
   sendTo(pid, {t: 'ack'});
   UI.renderAnswered(); checkAllAnswered();
 }
@@ -216,7 +217,7 @@ export function resolve() {
   if (s.hard) { if (gained.length) { SCENE.burstBox(gained, Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.icon]))); AU.play('item'); } else SCENE.itemBox(false); }
   AU.play(n ? 'boost' : 'slow');
   s.lastRes = {right, gained: gained.map(g => g.pid)};
-  const correctText = q.typed ? q.answers.join(' / ') : q.opts[0];
+  const correctText = formatTypedAnswer(q);
   for (const id of ids) {
     const p = s.players[id], a = s.ans[id];
     sendTo(id, {t: 'res', ok: !!(a && a.ok), answered: !!a, correct: correctText, kind: p.last.kind, place: p.last.place, item: gained.some(g => g.pid === id) ? p.item : null, ...meFor(id)});

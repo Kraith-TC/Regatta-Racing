@@ -7,6 +7,7 @@ import {BOAT_COLORS, ITEMS} from '../core/config.js';
 import {$, $$, el, esc, fitText, clamp} from '../core/util.js';
 import {t, getLang, setLang} from '../core/i18n.js';
 import {qrSVG} from '../core/qr.js';
+import {formatTypedAnswer, numberBlanks} from '../core/questions.js';
 import {AU} from '../core/audio.js';
 import {fbBase, fbHostName} from '../net/firebase-relay.js';
 import {LOCAL} from '../net/transport.js';
@@ -168,15 +169,16 @@ export const UI = {
     const key = [s.qi, s.order[s.qi], (s.perm || []).join(''), getLang()].join(':');
     if (this._qKey !== key) {
       this._qKey = key;
-      $('#qText').textContent = q.q;
+      const bCnt = q.typed && q.blanks ? q.blanks.length : 0;
+      $('#qText').textContent = numberBlanks(q.q, bCnt);
       const box = $('#qOpts'); box.innerHTML = ''; box.className = q.typed ? 'typed' : '';
-      if (q.typed) box.append(el('div', {class: 'opt o3', 'data-i': 0}, el('span', {class: 'L', text: '✎'}), el('div', {class: 'T'}, el('div', {text: s.phase === 'question' ? '…' : q.answers.join(' / ')}))));
+      if (q.typed) box.append(el('div', {class: 'opt o3', 'data-i': 0}, el('span', {class: 'L', text: '✎'}), el('div', {class: 'T'}, el('div', {text: s.phase === 'question' ? '…' : formatTypedAnswer(q)}))));
       else (s.perm || q.opts.map((_, i) => i)).forEach((oi, k) => box.append(el('div', {class: 'opt o' + k, 'data-i': oi}, el('span', {class: 'L', text: 'ABCD'[k]}), el('div', {class: 'T'}, el('div', {text: q.opts[oi]})))));
       this.fitQ();
     }
     const rev = s.phase !== 'question';
     $$('#qOpts .opt').forEach(o => { const right = +o.dataset.i === 0; o.classList.toggle('right', rev && right); o.classList.toggle('dim', rev && !right); });
-    if (q.typed && rev) { const d = $('#qOpts .T div'); if (d.textContent !== q.answers.join(' / ')) { d.textContent = q.answers.join(' / '); this.fitQ(); } }
+    if (q.typed && rev) { const d = $('#qOpts .T div'), ansTxt = formatTypedAnswer(q); if (d.textContent !== ansTxt) { d.textContent = ansTxt; this.fitQ(); } }
     this.renderAnswered();
   },
   fitQ() {

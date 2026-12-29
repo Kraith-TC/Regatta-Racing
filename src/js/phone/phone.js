@@ -153,9 +153,44 @@ function question(m) {
   $('#phQt').textContent = m.text; $('#phQm').textContent = PH.paused ? t('pPaused') : '';
   const box = $('#phOpts'); box.innerHTML = '';
   if (m.typed) {
-    box.className = 'typed';
-    const inp = el('input', {type: 'text', maxlength: 80, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send', placeholder: t('pType'), class: 'ph-in'});
+    const nBlanks = Math.max(1, +m.blanks || 1);
+    box.className = nBlanks > 1 ? 'typed multi' : 'typed';
     const go = el('button', {class: 'btn big go', text: '✔ ' + t('pSend')});
+    if (nBlanks > 1) {
+      const wrap = el('div', {class: 'ph-blanks'});
+      const inps = [];
+      for (let i = 0; i < nBlanks; i++) {
+        const inp = el('input', {
+          type: 'text', maxlength: 60, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+          enterkeyhint: i < nBlanks - 1 ? 'next' : 'send',
+          placeholder: `${t('pType')} (${i + 1})`, class: 'ph-in',
+        });
+        inp.oninput = () => { inp.style.borderColor = ''; };
+        inps.push(inp);
+        wrap.append(el('label', {class: 'ph-brow'}, el('span', {class: 'ph-bnum num', text: String(i + 1)}), inp));
+      }
+      const sendAll = () => {
+        if (PH.locked || PH.paused) return;
+        const vals = inps.map(x => x.value.trim());
+        const miss = vals.findIndex(v => !v);
+        if (miss >= 0) { inps[miss].style.borderColor = '#ff4d5e'; inps[miss].focus(); return; }
+        PH.locked = true; snd('tap'); vib(30);
+        inps.forEach(x => x.disabled = true); go.disabled = true;
+        $('#phQm').textContent = '…';
+        send({t: 'ans', qi: m.qi, text: vals.join(' || ')});
+      };
+      inps.forEach((inp, i) => {
+        inp.onkeydown = e => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          if (i < inps.length - 1) inps[i + 1].focus();
+          else sendAll();
+        };
+      });
+      go.onclick = sendAll;
+      box.append(wrap, go); show('phQ'); fit(); setTimeout(() => inps[0].focus(), 150); return;
+    }
+    const inp = el('input', {type: 'text', maxlength: 80, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send', placeholder: t('pType'), class: 'ph-in'});
     const sendIt = () => { const v = inp.value.trim(); if (!v || PH.locked || PH.paused) return; PH.locked = true; snd('tap'); vib(30); inp.disabled = go.disabled = true; $('#phQm').textContent = '…'; send({t: 'ans', qi: m.qi, text: v}); };
     go.onclick = sendIt; inp.onkeydown = e => { if (e.key === 'Enter') sendIt(); };
     box.append(inp, go); show('phQ'); fit(); setTimeout(() => inp.focus(), 150); return;

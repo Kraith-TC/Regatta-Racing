@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {parseBank, bankToCSV, typedOk, optOrder} from '../src/js/core/questions.js';
+import {parseBank, bankToCSV, typedOk, optOrder, formatTypedAnswer, numberBlanks} from '../src/js/core/questions.js';
 
 test('sample bank parses with hard questions', () => {
   const {qs, errs} = parseBank(readFileSync(new URL('../data/questions-sample.csv', import.meta.url), 'utf8'));
@@ -133,4 +133,53 @@ Answer: B
   assert.equal(qs[0].hard, false);
   assert.deepEqual(qs[1].opts, ['bought', 'buyed', 'buys', 'buying']);
   assert.equal(qs[1].hard, true);
+});
+
+test('multi-blank fill-in-the-gap: CSV parsing, numbering, contractions & round-trip', () => {
+  const csv = [
+    'question,correct,wrong1,wrong2,wrong3,hard',
+    '"How long ___ you ___ (know) your English teacher?",have; known,,,,x',
+    '"She ___ (not/go) out because it ___ (rain).","didn\'t go / did not go; was raining",,,,',
+  ].join('\n');
+  const {qs, errs} = parseBank(csv);
+  assert.equal(errs.length, 0);
+  assert.equal(qs.length, 2);
+  assert.equal(qs[0].typed, true);
+  assert.deepEqual(qs[0].blanks, [['have'], ['known']]);
+  assert.equal(qs[0].hard, true);
+  assert.equal(numberBlanks(qs[0].q, 2), 'How long ___(1) you ___(2) (know) your English teacher?');
+  assert.equal(formatTypedAnswer(qs[0]), '(1) have  ·  (2) known');
+  assert.ok(typedOk(qs[0], 'have || known'));
+  assert.ok(typedOk(qs[0], 'Have; known.'));
+  assert.ok(!typedOk(qs[0], 'have || knew'));
+  assert.ok(!typedOk(qs[0], 'have known'));
+  assert.ok(typedOk(qs[1], "didn't go || was raining"));
+  assert.ok(typedOk(qs[1], 'did not go || was raining'));
+  assert.ok(!typedOk(qs[1], 'didnt go || was raining'));
+  const again = parseBank(bankToCSV(qs)).qs;
+  assert.deepEqual(again[0].blanks, [['have'], ['known']]);
+  assert.deepEqual(again[1].blanks, [["didn't go", 'did not go'], ['was raining']]);
+});
+
+test('Vietnamese diacritic tolerance & stray punctuation tolerance', () => {
+  const viQ = {q: 'Từ trái nghĩa với "chiến tranh" là ___', opts: ['hòa bình'], answers: ['hòa bình'], typed: true};
+  assert.ok(typedOk(viQ, 'hòa bình'));
+  assert.ok(typedOk(viQ, 'hoà bình'));
+  assert.ok(typedOk(viQ, 'hoa binh'));
+  assert.ok(typedOk(viQ, 'Hòa bình.'));
+  assert.ok(!typedOk(viQ, 'hoa bin'));
+
+  const viD = {q: 'Mùa xuân thật ___', opts: ['đẹp'], answers: ['đẹp'], typed: true};
+  assert.ok(typedOk(viD, 'đẹp'));
+  assert.ok(typedOk(viD, 'dep'));
+  assert.ok(typedOk(viD, 'ĐẸP!'));
+
+  const vi2 = parseBank('question,correct,wrong1,wrong2,wrong3,hard\n"___ và ___",hòa bình; độc lập,,,,').qs[0];
+  assert.ok(typedOk(vi2, 'hoà bình || doc lap'));
+  assert.ok(typedOk(vi2, 'hoa binh || độc lập'));
+
+  const enQ = {q: 'She ___ swim.', opts: ["can't"], answers: ["can't"], typed: true};
+  assert.ok(typedOk(enQ, "can't."));
+  assert.ok(typedOk(enQ, 'cannot!'));
+  assert.ok(!typedOk(enQ, 'cant'));
 });

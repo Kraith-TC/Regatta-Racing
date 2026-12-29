@@ -23,11 +23,42 @@ const HARD_YES = /^(x|1|y|yes|true|hard|khó|kho|★|\*|x2|✓|v)$/i;
 
 export function bankToCSV(qs) {
   const q = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
-  return '﻿' + ['question,correct,wrong1,wrong2,wrong3,hard'].concat(qs.map(o =>
-    [o.q, o.typed ? o.answers.join(' / ') : o.opts[0], o.opts[1] || '', o.opts[2] || '', o.opts[3] || '', o.hard ? 'x' : ''].map(q).join(','))).join('\r\n');
+  const ansCell = o => !o.typed ? o.opts[0]
+    : (o.blanks && o.blanks.length > 1 ? o.blanks.map(al => al.join(' / ')).join('; ') : (o.answers || o.opts).join(' / '));
+  return '\ufeff' + ['question,correct,wrong1,wrong2,wrong3,hard'].concat(qs.map(o =>
+    [o.q, ansCell(o), o.opts[1] || '', o.opts[2] || '', o.opts[3] || '', o.hard ? 'x' : ''].map(q).join(','))).join('\r\n');
 }
 const norm = s => String(s).normalize('NFC').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"')
   .replace(/\s+/g, ' ').trim().replace(/^[\s.,!?;:"]+|[\s.,!?;:"]+$/g, '');
+const cleanPunct = s => norm(s).replace(/[.,!?;:"()[\]{}…–—]/g, ' ').replace(/\s+/g, ' ').trim();
+const VI_RE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+const stripVi = s => cleanPunct(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').normalize('NFC');
+
+/** Parse a typed answer cell: ";" splits multiple blanks, "/" splits alternatives per blank. */
+export function parseTypedAnswer(raw) {
+  const str = Array.isArray(raw) ? raw.map(String).join(' / ') : String(raw || '');
+  const segs = str.split(';').map(seg => seg.split('/').map(s => s.trim()).filter(Boolean)).filter(a => a.length);
+  if (segs.length > 1) {
+    const joined = segs.map(a => a.join(' / ')).join('; ');
+    return {opts: [joined], answers: [joined], blanks: segs, typed: true};
+  }
+  const al = segs[0] || [];
+  return {opts: [al[0] || ''], answers: al, blanks: null, typed: true};
+}
+
+/** Friendly display string for a typed question's correct answer(s). */
+export function formatTypedAnswer(q) {
+  if (!q || !q.typed) return q?.opts?.[0] || '';
+  if (q.blanks && q.blanks.length > 1) return q.blanks.map((al, i) => `(${i + 1}) ${al[0]}`).join('  ·  ');
+  return (q.answers || q.opts || []).join(' / ');
+}
+
+/** Number multiple blanks visually in question text: "How long ___ you ___?" -> "How long ___(1) you ___(2)?" */
+export function numberBlanks(text, blankCount) {
+  if (!blankCount || blankCount <= 1) return String(text || '');
+  let idx = 0;
+  return String(text || '').replace(/_{2,}|\.{3,}|…+/g, m => (++idx <= blankCount ? `${m}(${idx})` : m));
+}
 
 /** Unambiguous English contractions <-> full forms (apostrophe required on contractions). */
 const UNAMBIG_CONTR = [
@@ -96,19 +127,50 @@ function surfaceVariants(a) {
   return [...out];
 }
 
-/** Typed answer check: case/punctuation-insensitive; accepts both contractions (with apostrophe) and full forms;
- *  if the question shows a hint like "n___", the missing part also counts. */
-export function typedOk(q, text) {
+/** Check one single blank against its list of acceptable alternatives.
+ *  - Case & stray punctuation insensitive (keeps apostrophe strict for English contractions!)
+ *  - Accepts English contractions <-> full forms both ways
+ *  - For Vietnamese answers, strips all tone/diacritic marks so misplaced tones (hòa/hoà) or unaccented (hoa binh) count!
+ *  - If a first-letter hint (e.g. "n___") is provided, typing only the missing suffix also counts. */
+function singleBlankOk(alts, text, hints = []) {
   const x = norm(text); if (!x) return false;
-  const rawAns = (q.answers || q.opts).map(norm).filter(Boolean);
-  if (rawAns.includes(x)) return true;
-  const xForms = canonicalForms(x);
+  const xc = cleanPunct(x);
+  const rawAns = (alts || []).map(norm).filter(Boolean);
+  if (!rawAns.length) return false;
+  if (rawAns.includes(x) || rawAns.some(a => cleanPunct(a) === xc)) return true;
+  const xForms = canonicalForms(xc);
   for (const a of rawAns) {
-    for (const af of canonicalForms(a)) if (xForms.has(af)) return true;
+    const ac = cleanPunct(a);
+    for (const af of canonicalForms(ac)) if (xForms.has(af)) return true;
+    // Vietnamese diacritic tolerance (hòa bình == hoà bình == hoa binh; đẹp == dep)
+    if (VI_RE.test(a) && stripVi(x) === stripVi(a)) return true;
   }
-  const hs = [...String(q.q || '').toLowerCase().matchAll(/([a-z]{1,4})\s*(?:(?:[-–_.*]\s*){2,}|…+)/g)].map(m => m[1]);
-  if (!hs.length) return false;
-  return rawAns.some(a => surfaceVariants(a).some(v => hs.some(h => v.length > h.length && v.startsWith(h) && (v.slice(h.length) === x || [...canonicalForms(h + x)].some(cf => canonicalForms(a).has(cf))))));
+  if (!hints.length) return false;
+  return rawAns.some(a => surfaceVariants(a).some(v => hints.some(h =>
+    v.length > h.length && v.startsWith(h) && (
+      v.slice(h.length) === xc ||
+      [...canonicalForms(h + xc)].some(cf => canonicalForms(cleanPunct(a)).has(cf)) ||
+      (VI_RE.test(a) && stripVi(h + x) === stripVi(a))
+    )
+  )));
+}
+
+/** Extract per-blank letter hints in order from a question string (e.g. "h___ you k___" -> ['h', 'k']). */
+function extractHints(qText) {
+  return [...String(qText || '').toLowerCase().matchAll(/([a-z\u00C0-\u024F\u1E00-\u1EFF]{1,4})\s*(?:(?:[-–_.*]\s*){2,}|…+)/g)].map(m => m[1]);
+}
+
+/** Typed answer check: supports both single-blank and multi-blank (";" in CSV / "||" from phone boxes). */
+export function typedOk(q, text) {
+  const hints = extractHints(q.q);
+  if (q.blanks && q.blanks.length > 1) {
+    const parts = Array.isArray(text)
+      ? text.map(s => String(s || ''))
+      : String(text || '').split(/\s*\|\|\s*|\s*;\s*/);
+    if (parts.length !== q.blanks.length) return false;
+    return q.blanks.every((alts, i) => singleBlankOk(alts, parts[i], hints[i] ? [hints[i]] : []));
+  }
+  return singleBlankOk(q.answers || q.opts, text, hints);
 }
 const TF_T = /^(true|t|yes|right|correct|đúng|dung)$/i, TF_F = /^(false|f|no|wrong|incorrect|sai)$/i;
 /** Answer order for one question: shuffled, but a true/false question always shows True first, then False. */
@@ -166,7 +228,7 @@ export function parseQuizBlocks(text) {
     const right = b.opts[rightIdx].txt;
     const wrongs = b.opts.filter((_, idx) => idx !== rightIdx).map(o => o.txt).filter(Boolean).slice(0, 3);
     if (right && wrongs.length) qs.push({q: b.q, opts: [right, ...wrongs], hard: b.hard});
-    else if (right) qs.push({q: b.q, opts: [right], answers: right.split('/').map(s => s.trim()).filter(Boolean), typed: true, hard: b.hard});
+    else if (right) qs.push({q: b.q, ...parseTypedAnswer(right), hard: b.hard});
   }
   return qs.length ? {qs, errs: []} : null;
 }
@@ -184,7 +246,7 @@ export function parseBank(text) {
         const al = (Array.isArray(raw) ? raw.map(String) : String(raw).split('/')).map(s => s.trim()).filter(Boolean);
         const hard = !!(o.hard || o.difficult);
         if (q && al.length && w.length) qs.push({q, opts: [al[0], ...w], hard});
-        else if (q && al.length) qs.push({q, opts: [al[0]], answers: al, typed: true, hard});
+        else if (q && al.length) qs.push({q, ...parseTypedAnswer(raw), hard});
         else errs.push(i + 1);
       });
       return {qs, errs};
@@ -213,7 +275,7 @@ export function parseBank(text) {
     if (hardIdx < 2 && body.length === 3 && HARD_WORD.test(body[2])) { hard = true; body = body.slice(0, 2); }
     const [q, a, ...w] = body; const wr = w.filter(Boolean).slice(0, 3);
     if (q && a && wr.length) qs.push({q, opts: [a, ...wr], hard});
-    else if (q && a) { const al = a.split('/').map(s => s.trim()).filter(Boolean); qs.push({q, opts: [al[0]], answers: al, typed: true, hard}); }
+    else if (q && a) { const tq = parseTypedAnswer(a); if (tq.opts[0]) qs.push({q, ...tq, hard}); else errs.push(i + 1); }
     else errs.push(i + 1);
   });
   return {qs, errs};

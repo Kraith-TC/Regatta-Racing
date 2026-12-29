@@ -16,6 +16,7 @@ import {startHost, kick} from './net.js';
 import {fbBase} from '../net/firebase-relay.js';
 import {CLOUD, startCloud, reconfig} from '../net/cloud.js';
 import {openSettings, buildSettings, setSettingsHooks, openSize, showHowto, makeDraggable} from './settings.js';
+import {formatTypedAnswer} from '../core/questions.js';
 
 const IS_TV = URLP.get('tv') === '1';
 
@@ -59,7 +60,7 @@ function snap() {
   const opts = q && !q.typed ? perm.map((i, k) => ({L: 'ABCD'[k], text: q.opts[i], ok: i === 0, n: Object.values(s.ans).filter(a => a.c === i).length})) : [];
   const aOf = pid => { const a = s.ans[pid]; if (!a) return null; return {ok: a.ok, t: +(a.t / 1000).toFixed(1), c: q && !q.typed ? 'ABCD'[perm.indexOf(a.c)] || '?' : String(a.c)}; };
   return {t: 'snap', phase: s.phase, qi: s.qi, total: s.order.length, paused: s.paused, room: G.P.room, net: G.NET.status, link: phoneLink(),
-    q: q ? q.q : '', ans: q ? (q.typed ? q.answers.join(' / ') : q.opts[0]) : '', hard: s.hard, nAns: Object.keys(s.ans).length, nOn: E.onlineIds().length, undo: G.undo.length,
+    q: q ? q.q : '', ans: q ? formatTypedAnswer(q) : '', hard: s.hard, nAns: Object.keys(s.ans).length, nOn: E.onlineIds().length, undo: G.undo.length,
     players: Object.entries(s.players).map(([pid, p]) => ({pid, name: p.name, color: UI.color(p), prog: +p.prog.toFixed(2), online: p.online || p.bot, bot: p.bot, item: p.item, correct: p.correct, lane: p.lane, type: p.boat && p.boat.type, a: aOf(pid)})), finale: !!s.finale, opts, autoNext: !!G.P.autoNext, mute: !!G.P.mute, music: !!G.P.music,
     F: s.F, bank: G.BANK.length, qrZoom: !$('#qrZoom').classList.contains('hide'), qrScale: UI._qrScale || 1};
 }
