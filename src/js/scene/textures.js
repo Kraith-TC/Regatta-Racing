@@ -159,40 +159,125 @@ export function cloudTexture(size = 256) {
   }
   const t = _cloudTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-/** Woven bamboo basket texture for Vietnamese Thuyền Thúng and Nón Lá. */
-let _bambooTex = null;
-export function bambooWeaveTexture(size = 128) {
+/** Woven bamboo basket texture (512px crisp herringbone) for Vietnamese Thuyền Thúng and Nón Lá. */
+let _bambooTex = null, _bambooBump = null;
+export function bambooWeaveTexture(size = 512) {
   if (_bambooTex) return _bambooTex;
   const c = canvas(size), g = c.getContext('2d');
-  g.fillStyle = '#c8964e'; g.fillRect(0, 0, size, size);
+  g.fillStyle = '#a87432'; g.fillRect(0, 0, size, size);
+  const step = 32;
+  for (let y = 0; y < size; y += step) {
+    for (let x = 0; x < size; x += step) {
+      const horiz = ((x / step + y / step) | 0) % 2 === 0;
+      const gr = horiz ? g.createLinearGradient(x, y, x, y + step) : g.createLinearGradient(x, y, x + step, y);
+      gr.addColorStop(0, '#9c6829'); gr.addColorStop(.22, '#dfb163'); gr.addColorStop(.55, '#cfa052'); gr.addColorStop(.85, '#b68339'); gr.addColorStop(1, '#7a4d19');
+      g.fillStyle = gr;
+      g.fillRect(x + 1, y + 1, step - 2, step - 2);
+      // subtle bamboo fiber lines
+      g.fillStyle = 'rgba(70,38,8,.22)';
+      for (let k = 6; k < step - 4; k += 7) {
+        if (horiz) g.fillRect(x + 2, y + k, step - 4, 1);
+        else g.fillRect(x + k, y + 2, 1, step - 4);
+      }
+      g.strokeStyle = 'rgba(42,22,4,.5)'; g.lineWidth = 2;
+      g.strokeRect(x + 1, y + 1, step - 2, step - 2);
+    }
+  }
+  const t = _bambooTex = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 3); t.anisotropy = 8;
+  t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export function bambooBumpTexture(size = 256) {
+  if (_bambooBump) return _bambooBump;
+  const c = canvas(size), g = c.getContext('2d');
+  g.fillStyle = '#303030'; g.fillRect(0, 0, size, size);
   const step = 16;
   for (let y = 0; y < size; y += step) {
     for (let x = 0; x < size; x += step) {
       const horiz = ((x / step + y / step) | 0) % 2 === 0;
-      g.fillStyle = horiz ? '#d9ab62' : '#b5813b';
-      g.fillRect(x + 1, y + 1, step - 2, step - 2);
-      g.fillStyle = 'rgba(70,40,10,.28)';
-      if (horiz) g.fillRect(x, y + step - 2, step, 2);
-      else g.fillRect(x + step - 2, y, 2, step);
+      const gr = horiz ? g.createLinearGradient(x, y, x, y + step) : g.createLinearGradient(x, y, x + step, y);
+      gr.addColorStop(0, '#444'); gr.addColorStop(.5, '#f0f0f0'); gr.addColorStop(1, '#444');
+      g.fillStyle = gr; g.fillRect(x + 1, y + 1, step - 2, step - 2);
     }
   }
-  const t = _bambooTex = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4);
-  t.colorSpace = THREE.SRGBColorSpace; return t;
+  const t = _bambooBump = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 3); t.anisotropy = 8; return t;
 }
-/** Warm teak wood deck planks texture. */
-let _teakTex = null;
-export function teakDeckTexture(size = 128) {
+/** Rich 512px warm teak wood deck planks with wood grain, dark caulking seams & brass nails. */
+let _teakTex = null, _teakBump = null;
+export function teakDeckTexture(size = 512) {
   if (_teakTex) return _teakTex;
   const c = canvas(size), g = c.getContext('2d');
-  g.fillStyle = '#c9935b'; g.fillRect(0, 0, size, size);
-  for (let y = 0; y < size; y += 16) {
-    g.fillStyle = (y / 16) % 2 ? '#d49f68' : '#be8750';
-    g.fillRect(0, y, size, 14);
-    g.fillStyle = '#5c3a1e';
-    g.fillRect(0, y + 14, size, 2);
+  const plankH = 32;
+  const tones = ['#b57941', '#c4864b', '#ab6f39', '#be8148', '#b0743d', '#c98e54'];
+  for (let row = 0; row < size / plankH; row++) {
+    const y = row * plankH;
+    g.fillStyle = tones[row % tones.length];
+    g.fillRect(0, y, size, plankH - 3);
+    // wood grain streaks
+    for (let s = 0; s < 14; s++) {
+      g.fillStyle = s % 2 ? 'rgba(72,38,14,.14)' : 'rgba(255,220,170,.08)';
+      g.fillRect(0, y + 2 + ((s * 7 + row * 5) % (plankH - 6)), size, 1.5);
+    }
+    // dark waterproof caulk seam
+    g.fillStyle = '#331d0c';
+    g.fillRect(0, y + plankH - 3, size, 3);
+    // staggered butt joint + twin peg dots
+    const jx = ((row * 167 + 90) % (size - 40)) + 20;
+    g.fillRect(jx, y, 2.5, plankH);
+    g.fillStyle = '#472911';
+    for (const dx of [-8, 10]) for (const dy of [8, plankH - 11]) { g.beginPath(); g.arc(jx + dx, y + dy, 2, 0, Math.PI * 2); g.fill(); }
   }
   const t = _teakTex = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.anisotropy = 8;
   t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export function teakBumpTexture(size = 256) {
+  if (_teakBump) return _teakBump;
+  const c = canvas(size), g = c.getContext('2d');
+  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, size, size);
+  const plankH = 16;
+  for (let row = 0; row < size / plankH; row++) {
+    const y = row * plankH;
+    g.fillStyle = '#202020'; g.fillRect(0, y + plankH - 2, size, 2);
+    const jx = ((row * 83 + 45) % (size - 20)) + 10;
+    g.fillRect(jx, y, 1.5, plankH);
+  }
+  const t = _teakBump = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.anisotropy = 8; return t;
+}
+/** Riveted brushed metal panel bump map (for submarines, steel trims, engines). */
+let _rivetBump = null;
+export function metalRivetsBumpTexture(size = 256) {
+  if (_rivetBump) return _rivetBump;
+  const c = canvas(size), g = c.getContext('2d');
+  g.fillStyle = '#888'; g.fillRect(0, 0, size, size);
+  // Subtle brushed lines
+  for (let y = 0; y < size; y += 2) { g.fillStyle = y % 4 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.06)'; g.fillRect(0, y, size, 1); }
+  // Panel seam lines
+  g.fillStyle = '#262626';
+  for (const p of [0, 128]) { g.fillRect(p, 0, 3, size); g.fillRect(0, p, size, 3); }
+  // Raised rivet dots along panel edges
+  g.fillStyle = '#f2f2f2';
+  for (let i = 12; i < size; i += 24) {
+    for (const o of [10, 118, 138, 246]) {
+      g.beginPath(); g.arc(i, o, 2.6, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(o, i, 2.6, 0, Math.PI * 2); g.fill();
+    }
+  }
+  const t = _rivetBump = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); t.anisotropy = 8; return t;
+}
+/** Fine matte leather / fabric grain bump map so seats & suits never look shiny plastic. */
+let _fabricBump = null;
+export function fabricBumpTexture(size = 128) {
+  if (_fabricBump) return _fabricBump;
+  const c = canvas(size), g = c.getContext('2d');
+  g.fillStyle = '#808080'; g.fillRect(0, 0, size, size);
+  for (let y = 0; y < size; y += 4) for (let x = 0; x < size; x += 4) {
+    const v = 110 + (((x * 17 + y * 31) ^ (x + y)) & 31);
+    g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 3, 3);
+  }
+  const t = _fabricBump = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
 }

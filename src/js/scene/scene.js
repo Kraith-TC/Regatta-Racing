@@ -10,7 +10,7 @@ import {Sky} from 'three/addons/objects/Sky.js';
 import {waterNormals, softDot} from './textures.js';
 import {makeSea} from './water.js';
 import {BOAT_LEN} from './boat.js';
-import {makeAnyBoat as makeBoat, CAM_DIR, FACE_Q, CAM, setCamYaw} from './boat-sprite.js';
+import {makeAnyBoat as makeBoat, CAM_DIR, FACE_Q, CAM, CAM_ELEV, DEF_YAW, setCamYaw, setCamAngles} from './boat-sprite.js';
 import {ART, tex} from './art.js';
 import {boatKey} from '../core/garage.js';
 import {Particles, Foam} from './fx.js';
@@ -26,11 +26,12 @@ const SQ_A = 2, SQ_C = 2, SQ_S = .25;
 const squeeze = (d, L) => { const a = SQ_A * L, c = SQ_C * L; return d <= a ? d : a + SQ_S * (d - a) + (1 - SQ_S) * c * (1 - Math.exp(-(d - a) / c)); };
 const VIEW_BACK = 8;   // the camera follows the boats up to this many boat lengths behind the leader; boats further back may leave the picture
 export const UNIT = 6;   // default world units per step; the real value is SCENE.unit (teacher setting)
-const ELEV = Math.asin(CAM_DIR.y);   // the camera height never changes, only the turn
+let ELEV = Math.asin(CAM_DIR.y);
 // screen-right as a world direction (the camera never rolls): going along the track (+x) moves right, so do the near lanes (+z)
 let RX = 1, RZ = 0, SUN_TURN = 0;
 const UP = new THREE.Vector3();   // screen-up as a world direction
 function camVectors() {
+  ELEV = Math.asin(Math.max(.1, Math.min(.95, CAM_DIR.y)));
   const h = Math.hypot(CAM_DIR.x, CAM_DIR.z); RX = CAM_DIR.z / h; RZ = -CAM_DIR.x / h;
   UP.crossVectors(CAM_DIR, new THREE.Vector3(RX, 0, RZ));
   SUN_TURN = CAM.yaw - 24.2;   // the sun turns with the camera so light and glints look as they did before the camera was turned
@@ -38,9 +39,9 @@ function camVectors() {
 camVectors();
 const themeIsDay = n => n === 'day';
 const THEMES = {
-  day: {elev: 38, azi: 205, turb: 1.6, ray: 2.3, mie: .003, mieG: .8, exp: .58, sea: ['#004f9e', '#09c8d0', '#b4ecff'], fog: '#c2e7f7', sun: '#ffffff', hemi: ['#d6eeff', '#2a5f75', 1.18], dir: 2.35, skyImg: 'sky'},
-  sunset: {elev: 3.5, azi: 248, turb: 8.5, ray: 3, mie: .006, mieG: .92, exp: .52, sea: ['#163660', '#2b90a2', '#ffbc8c'], fog: '#eba97e', sun: '#ffc288', hemi: ['#ffd3ad', '#2c2444', 1.02], dir: 2.5, skyImg: 'sky-sunset'},
-  night: {night: true, elev: 24, azi: 200, exp: .92, sea: ['#041830', '#0e5882', '#3f459c'], fog: '#0b1330', sun: '#bfd9ff', hemi: ['#647ad1', '#0a1026', .84], dir: 1.05},
+  day: {elev: 40, azi: 205, turb: 1.4, ray: 2.0, mie: .0025, mieG: .78, exp: .92, envInt: .34, sea: ['#023e7d', '#06a7ba', '#8cdbff'], fog: '#a8dcf5', sun: '#fff8ea', hemi: ['#cfeaff', '#163d54', .58], dir: 2.05, rim: ['#8ce0ff', .52], skyImg: 'sky'},
+  sunset: {elev: 6, azi: 248, turb: 7.5, ray: 2.8, mie: .005, mieG: .9, exp: .88, envInt: .36, sea: ['#132e54', '#217d91', '#ffb07c'], fog: '#e09a70', sun: '#ffc288', hemi: ['#ffc79a', '#261938', .54], dir: 2.2, rim: ['#ff9c66', .45], skyImg: 'sky-sunset'},
+  night: {night: true, elev: 26, azi: 200, exp: 1.05, envInt: .42, sea: ['#03152c', '#0b4e78', '#3c429e'], fog: '#09102b', sun: '#bfd9ff', hemi: ['#5a72d4', '#080e24', .52], dir: 1.05, rim: ['#6ea8ff', .48]},
 };
 const SW = {dx: 1, dz: 0, k: .075, w: -.6};   // wave sets run along the track, against the boats; wave number, speed (same as the sea shader)
 const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -61,12 +62,19 @@ export const SCENE = {
       this.r = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
     } catch (e) { console.warn('WebGL failed', e); return false; }
     const r = this.r;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.NeutralToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(38, 16 / 9, .5, 6000);
     this.camT = new THREE.Vector3(0, 0, 0); this.camD = 60;
-    this.hemi = new THREE.HemisphereLight('#fff', '#335', 1); this.scene.add(this.hemi);
-    this.sunL = new THREE.DirectionalLight('#fff', 2); this.scene.add(this.sunL); this.scene.add(this.sunL.target);
+    this.hemi = new THREE.HemisphereLight('#fff', '#163d54', .58); this.scene.add(this.hemi);
+    this.sunL = new THREE.DirectionalLight('#fff', 2.05);
+    this.sunL.castShadow = true;
+    this.sunL.shadow.mapSize.set(2048, 2048);
+    this.sunL.shadow.bias = -.0006; this.sunL.shadow.normalBias = .04;
+    Object.assign(this.sunL.shadow.camera, {left: -65, right: 65, top: 65, bottom: -65, near: 40, far: 440});
+    this.scene.add(this.sunL); this.scene.add(this.sunL.target);
+    this.rimL = new THREE.DirectionalLight('#8ce0ff', .52); this.scene.add(this.rimL); this.scene.add(this.rimL.target);
     this.sunDir = new THREE.Vector3();
     this.normals = waterNormals(256);
     this.fx = new Particles(this.scene); this.foam = new Foam(this.scene);
@@ -83,6 +91,7 @@ export const SCENE = {
   /* ---------- look ---------- */
   /** teacher setting: how far the camera is turned from the side view towards the finish (0-60 degrees) */
   setYaw(deg, live = false) {   // live = the slider is still moving: skip the (heavier) sky + sun rebuild until it is released
+    this.baseYaw = deg;
     if (Math.abs(CAM.yaw - deg) > .01) {
       setCamYaw(deg); camVectors();
       const wy = -THREE.MathUtils.degToRad(CAM.yaw);
@@ -110,14 +119,16 @@ export const SCENE = {
     } else {
       this.dome = this.nightDome(); s.add(this.dome);
     }
-    s.fog = new THREE.Fog(T.fog, 260, 1400);
+    s.fog = new THREE.Fog(T.fog, 420, 1900);
     this.r.toneMappingExposure = T.exp;
     this.hemi.color.set(T.hemi[0]); this.hemi.groundColor.set(T.hemi[1]); this.hemi.intensity = T.hemi[2];
     this.sunL.color.set(T.sun); this.sunL.intensity = T.dir;
-    // environment map for shiny boats
+    if (this.rimL && T.rim) { this.rimL.color.set(T.rim[0]); this.rimL.intensity = T.rim[1]; }
+    // environment map for subtle realistic specular reflections (low intensity so shadows stay crisp!)
     const env = new THREE.Scene(); env.add((this.sky || this.dome).clone());
     if (this.envRT) this.envRT.dispose();
     this.envRT = this.pmrem.fromScene(env, 0, .1, 6000); s.environment = this.envRT.texture;
+    s.environmentIntensity = T.envInt ?? .36;
     if (this.water) this.applyWaterTheme();
     this.course.tone(T.night ? '#4e5d8c' : name === 'sunset' ? '#ffd0a8' : '#ffffff');
     for (const B of this.boats.values()) B.boat.setTheme(this.themeName);
@@ -138,6 +149,7 @@ export const SCENE = {
   },
   setQuality(q) {
     this.quality = q;
+    if (this.r) { this.r.shadowMap.enabled = q !== 'low'; if (this.sunL) this.sunL.castShadow = q !== 'low'; }
     if (!this.water) { this.water = makeSea(this.normals); this.water.renderOrder = 0; this.scene.add(this.water); }
     for (const B of this.boats.values()) B.boat.setQuality?.(q === 'low');
     this.applyWaterTheme(); this.resize();
@@ -151,7 +163,7 @@ export const SCENE = {
   resize() {
     if (!this.r) return;
     const w = innerWidth, h = innerHeight, high = this.quality !== 'low';
-    const cap = high ? 2400 : 1500;
+    const cap = high ? 3840 : 1500;
     this.r.setPixelRatio(Math.min(devicePixelRatio || 1, cap / w, high ? 2 : 1));
     this.r.setSize(w, h, false);
     this.fx.mat.uniforms.uScale.value = h * this.r.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)));
@@ -329,12 +341,25 @@ export const SCENE = {
   viewBy(dz, dx) { const v = this.viewManual(); v.zoom = clamp(v.zoom * (dz || 1), .2, 8); v.x += (dx || 0) * this.halfX * .4; },
   /** drag: move the map by dxPx screen pixels (the picture follows the finger / mouse 1:1) */
   panPx(dxPx) { const v = this.viewManual(); v.x -= dxPx * this.wpp; },
+  /** drag to orbit the 3D camera around the race (horizontal = yaw, vertical = pitch/elevation) */
+  orbitPx(dxPx, dyPx) {
+    this.viewManual();
+    setCamAngles(CAM.yaw - dxPx * .26, CAM.elev + dyPx * .2);
+    camVectors();
+    const wy = -THREE.MathUtils.degToRad(CAM.yaw);
+    for (const B of this.boats.values()) B.boat.root.traverse(o => { if (o.userData.face) o.quaternion.copy(FACE_Q); if (o.userData.waterYaw) o.rotation.y = wy; });
+  },
   /** wheel / pinch: zoom by factor f keeping the spot under the cursor fixed; nx = cursor offset from the centre of the picture, -1..1 */
   zoomAt(f, nx = 0) {
     const v = this.viewManual(), z0 = v.zoom, z1 = clamp(z0 * f, this.zMin || .2, 8), r = z1 / z0;
     v.zoom = z1; v.x += nx * this.halfX * (1 - 1 / r);
   },
-  viewAuto() { this.view.manual = false; this.view.zoom = 1; },
+  viewAuto() {
+    this.view.manual = false; this.view.zoom = 1;
+    setCamAngles(this.baseYaw ?? DEF_YAW, CAM_ELEV); camVectors();
+    const wy = -THREE.MathUtils.degToRad(CAM.yaw);
+    for (const B of this.boats.values()) B.boat.root.traverse(o => { if (o.userData.face) o.quaternion.copy(FACE_Q); if (o.userData.waterYaw) o.rotation.y = wy; });
+  },
   clearFocus() { this.focus = null; this.focusSpan = 0; clearInterval(this.celT); },
   /** generic tracked animation (cleared on reset) */
   anim(ms, step, done) { this.anims.push({t0: performance.now(), ms, step, done}); },
@@ -496,7 +521,7 @@ export const SCENE = {
     const k = 1 - Math.exp(-(this.dragging ? 22 : vw.manual && !fb ? 8 : 1.8) * dt);
     if (vw.manual || fb) oyT = 0; this.oyPx = (this.oyPx || 0) + (oyT - (this.oyPx || 0)) * k;
     this.camD += (want - this.camD) * k;
-    if (this.scene.fog) { this.scene.fog.near = Math.max(260, this.camD * 1.1); this.scene.fog.far = this.scene.fog.near + 1140; }   // zoomed far out: keep the boats clear
+    if (this.scene.fog) { this.scene.fog.near = Math.max(420, this.camD * 1.6); this.scene.fog.far = this.scene.fog.near + 1480; }   // keep foreground & mid-ground boats crystal-clear
     this.halfX = want * tanH / rx; this.wpp = this.camD * tanH / rx * 2 / fr.w;   // world x per screen pixel right now
     this.camT.x += (cx - this.camT.x) * k; this.camT.z += ((fb ? fb.z : 0) - this.camT.z) * k;
     const dir = CAM_DIR;
@@ -514,7 +539,8 @@ export const SCENE = {
     }
     cam.lookAt(this.camT);
     cam.updateProjectionMatrix();
-    this.sunL.position.copy(this.camT).addScaledVector(this.sunDir, 200); this.sunL.target.position.copy(this.camT);
+    this.sunL.position.copy(this.camT).addScaledVector(this.sunDir, 180); this.sunL.target.position.copy(this.camT);
+    if (this.rimL) { this.rimL.position.set(this.camT.x - this.sunDir.x * 120, 65, this.camT.z - this.sunDir.z * 120); this.rimL.target.position.copy(this.camT); }
   },
   updateTags() {
     const v = new THREE.Vector3(), W = innerWidth, H = innerHeight;

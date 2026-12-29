@@ -161,7 +161,9 @@ function question(m) {
     box.append(inp, go); show('phQ'); fit(); setTimeout(() => inp.focus(), 150); return;
   }
   const longest = Math.max(...m.opts.map(o => String(o[1]).length));
-  box.className = m.opts.length <= 2 || longest > 16 ? 'n1' : '';
+  const landscape = innerWidth > innerHeight * 1.1;
+  // On 16:9 laptops/tablets keep 2x2 grid for 3-4 options so long sentences get huge width AND twice the vertical height!
+  box.className = (!landscape && longest > 16) || (m.opts.length <= 2 && !landscape) ? 'n1' : '';
   m.opts.forEach(([id, txt], i) => {
     const b = el('button', {class: 'o o' + i}, el('span', {class: 'l', text: 'ABCD'[i]}), el('div', {class: 'ot'}, el('div', {text: txt})));
     b.onclick = () => {
@@ -175,10 +177,18 @@ function question(m) {
 }
 function fit() {
   requestAnimationFrame(() => {
-    const u = Math.min(innerWidth / 100, innerHeight * .0062);
-    fitText($('#phQt'), 16 * u, 8);
-    const ds = $$('#phOpts .ot div'); ds.forEach(d => fitText(d, 12 * u, 8));
-    const mn = Math.min(...ds.map(d => parseFloat(d.style.fontSize) || 99)); if (isFinite(mn) && mn < 99) ds.forEach(d => d.style.fontSize = mn + 'px');
+    if (PH.q && !PH.q.typed) {
+      const longest = Math.max(...PH.q.opts.map(o => String(o[1]).length));
+      const landscape = innerWidth > innerHeight * 1.1;
+      $('#phOpts').className = (!landscape && longest > 16) || (PH.q.opts.length <= 2 && !landscape) ? 'n1' : '';
+    }
+    const qMax = Math.min(56, Math.max(24, innerHeight * .075));
+    const oMax = Math.min(44, Math.max(20, innerHeight * .06));
+    fitText($('#phQt'), qMax, 11);
+    const ds = $$('#phOpts .ot div');
+    ds.forEach(d => fitText(d, oMax, 10));
+    const mn = Math.min(...ds.map(d => parseFloat(d.style.fontSize) || 99));
+    if (isFinite(mn) && mn < 99) ds.forEach(d => d.style.fontSize = mn + 'px');
   });
 }
 function timer() {

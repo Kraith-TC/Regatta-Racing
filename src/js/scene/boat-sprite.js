@@ -11,16 +11,19 @@ import {boatShadowTexture, waterlineFoamTexture, headlightTexture} from './textu
 
 /** the TV camera looks at the race from the near side, turned CAM_YAW degrees towards the finish (0 = straight from the side), ELEV_DEG above the water */
 export const CAM_ELEV = 23.5, DEF_YAW = 46;
-export const CAM_DIR = new THREE.Vector3(), FACE_Q = new THREE.Quaternion();   // both are updated in place by setCamYaw()
-export const CAM = {yaw: DEF_YAW};
-/** turn the camera: yaw degrees from the side view towards the finish. FACE_Q = orientation that makes a plane face the camera, +x of the plane = screen right */
-export function setCamYaw(deg) {
-  const yaw = Math.max(0, Math.min(60, +deg || 0)); CAM.yaw = yaw;
-  CAM_DIR.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - CAM_ELEV), THREE.MathUtils.degToRad(-yaw));
+export const CAM_DIR = new THREE.Vector3(), FACE_Q = new THREE.Quaternion();   // both are updated in place by setCamAngles()
+export const CAM = {yaw: DEF_YAW, elev: CAM_ELEV};
+/** turn and tilt the camera: yaw (-75..75 deg from side view), elev (10..64 deg above water). */
+export function setCamAngles(yawDeg, elevDeg = CAM.elev) {
+  const yaw = Math.max(-75, Math.min(75, +yawDeg || 0));
+  const elev = Math.max(10, Math.min(64, +elevDeg || CAM_ELEV));
+  CAM.yaw = yaw; CAM.elev = elev;
+  CAM_DIR.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elev), THREE.MathUtils.degToRad(-yaw));
   const z = CAM_DIR.clone(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
   FACE_Q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
-setCamYaw(DEF_YAW);
+export function setCamYaw(deg) { setCamAngles(deg, CAM.elev); }
+setCamAngles(DEF_YAW, CAM_ELEV);
 
 /** per hull type: picture, width in world units, bow socket + stern socket, head = [centre x, centre y, width] of the driver's head (fractions of the picture, y from top) */
 const TYPE = {

@@ -40,15 +40,26 @@ try {
   assert.ok(e.fin > e.l && e.fin < e.r, 'finish line stays inside the picture');
   assert.ok(e.r - e.fin < (e.r - e.l) * .5, 'at most a short strip of sea after the finish');
   await host.screenshot({path: join(root, 'tests/shots/camera-finish.png')});
-  // dragging follows the mouse 1:1 in the middle of the track
+  // Shift + left-drag pans the map 1:1 in the middle of the track; plain left-drag orbits the 3D camera!
   await host.evaluate(() => { const S = window.__AR.SCENE; S.view.x = 200; }); await host.waitForFunction(() => Math.abs(window.__AR.SCENE.camT.x - 200) < .3, null, {timeout: 20000});
   const px0 = (await edges()).start, pw = await host.evaluate(() => { const S = window.__AR.SCENE; const v = S.cam.position.clone().set(200, 0, 0).project(S.cam), w = S.cam.position.clone().set(210, 0, 0).project(S.cam); return (w.x - v.x) * .5 * innerWidth / 10; });
   const at = () => host.evaluate(() => { const S = window.__AR.SCENE; return (S.cam.position.clone().set(200, 0, 0).project(S.cam).x * .5 + .5) * innerWidth; });
   void 0; await host.evaluate(() => { window.__mv = []; document.querySelector('#stage').addEventListener('pointermove', e => window.__mv.push([e.pointerId, e.buttons, e.clientX | 0]), true); });
   const a0 = await at(), v0 = await host.evaluate(() => [window.__AR.SCENE.view.x, window.__AR.SCENE.wpp, window.__AR.SCENE.view.zoom]);
-  await host.mouse.move(mid.x, mid.y); await host.mouse.down(); for (let i = 1; i <= 10; i++) { await host.mouse.move(mid.x + i * 20, mid.y); await wait(60); } await host.mouse.up(); await host.waitForFunction(() => Math.abs(window.__AR.SCENE.camT.x - window.__AR.SCENE.view.x) < .05, null, {timeout: 20000});
+  await host.keyboard.down('Shift');
+  await host.mouse.move(mid.x, mid.y); await host.mouse.down(); for (let i = 1; i <= 10; i++) { await host.mouse.move(mid.x + i * 20, mid.y); await wait(60); } await host.mouse.up();
+  await host.keyboard.up('Shift');
+  await host.waitForFunction(() => Math.abs(window.__AR.SCENE.camT.x - window.__AR.SCENE.view.x) < .05, null, {timeout: 20000});
   const a1 = await at(); console.log('v0', v0, 'v1', await host.evaluate(() => [window.__AR.SCENE.view.x, window.__AR.SCENE.camT.x])); console.log('drag 200px moved the map', (a1 - a0).toFixed(1), 'px'); void px0; void pw;
-  assert.ok(Math.abs((a1 - a0) - 200) < 32, 'the map follows the mouse (1:1 at the centre; far from it perspective shrinks the picture a little)');
+  assert.ok(Math.abs((a1 - a0) - 200) < 32, 'Shift+drag follows the mouse 1:1');
+  // Plain left-drag rotates the 3D camera yaw & pitch
+  const camBefore = await host.evaluate(() => [window.__AR.SCENE.cam.position.x, window.__AR.SCENE.cam.position.y]);
+  await host.mouse.move(mid.x, mid.y); await host.mouse.down();
+  for (let i = 1; i <= 8; i++) { await host.mouse.move(mid.x - i * 18, mid.y + i * 10); await wait(40); }
+  await host.mouse.up(); await wait(300);
+  const camAfter = await host.evaluate(() => [window.__AR.SCENE.cam.position.x, window.__AR.SCENE.cam.position.y]);
+  assert.ok(Math.abs(camAfter[1] - camBefore[1]) > 2, 'left-drag orbits 3D camera elevation');
+  await host.mouse.dblclick(mid.x, mid.y); await wait(400);
   // zoom out with the wheel as far as it goes: the whole track fits, no further
   for (let i = 0; i < 60; i++) { await host.mouse.wheel(0, 120); await wait(20); }
   await wait(2500); e = await edges(); console.log('zoomed out', JSON.stringify(e));

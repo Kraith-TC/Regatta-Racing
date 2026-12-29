@@ -11,43 +11,58 @@ import {makeAnyBoat as makeBoat, SPRITE_PARTS} from '../scene/boat-sprite.js';
 import {ART} from '../scene/art.js';
 
 const TABS = [['type', 'gType'], ['c1', 'gColor'], ['c2', 'gAccent'], ['bow', 'gBow'], ['top', 'gTop'], ['back', 'gBack'], ['flag', 'gFlag'], ['hat', 'gHat'], ['trail', 'gTrail']];
-const G = {r: null, scene: null, cam: null, boat: null, sea: null, cfg: null, tab: 'type', taken: [], onChange: null, raf: 0, on: false, yaw: -.18, vel: 0, drag: false, lx: 0, autoAt: 0};
+const G = {r: null, scene: null, cam: null, boat: null, sea: null, cfg: null, tab: 'type', taken: [], onChange: null, raf: 0, on: false, yaw: -.18, pitch: 23, vel: 0, drag: false, lx: 0, ly: 0, autoAt: 0};
 
 function initGL() {
   const cv = $('#gvCanvas');
   try { G.r = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true}); } catch (e) { G.r = null; cv.classList.add('hide'); return; }
   G.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-  G.r.toneMapping = THREE.ACESFilmicToneMapping; G.r.toneMappingExposure = 1.05;
+  G.r.toneMapping = THREE.NeutralToneMapping; G.r.toneMappingExposure = .96;
   G.r.outputColorSpace = THREE.SRGBColorSpace;
+  G.r.shadowMap.enabled = true; G.r.shadowMap.type = THREE.PCFSoftShadowMap;
   G.scene = new THREE.Scene();
-  G.scene.add(new THREE.HemisphereLight('#ffffff', '#4aa8d8', 1.25));
-  const d = new THREE.DirectionalLight('#fff5dc', 1.85); d.position.set(-4, 7, 5); G.scene.add(d);
-  const rim = new THREE.DirectionalLight('#7be8ff', .75); rim.position.set(5, 3, -5); G.scene.add(rim);
+  G.scene.add(new THREE.HemisphereLight('#d6eeff', '#1b4e6e', .65));
+  const d = new THREE.DirectionalLight('#fff6e0', 2.0); d.position.set(5, 8, 6);
+  d.castShadow = true; d.shadow.mapSize.set(1024, 1024); d.shadow.bias = -.001;
+  Object.assign(d.shadow.camera, {left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 25});
+  G.scene.add(d);
+  const rim = new THREE.DirectionalLight('#7ce4ff', .68); rim.position.set(-6, 4, -5); G.scene.add(rim);
   const seaGroup = new THREE.Group();
-  const sea = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.8, .28, 44), new THREE.MeshStandardMaterial({color: '#19b5cf', roughness: .22, metalness: .1, transparent: true, opacity: .9}));
-  sea.position.y = -.18; sea.renderOrder = -1; sea.material.depthWrite = false; seaGroup.add(sea);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(4.18, .06, 8, 48), new THREE.MeshBasicMaterial({color: '#aef4ff', transparent: true, opacity: .65}));
+  const sea = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.8, .28, 44), new THREE.MeshStandardMaterial({color: '#0896b0', roughness: .28, metalness: .12, transparent: true, opacity: .92}));
+  sea.position.y = -.18; sea.renderOrder = -1; sea.material.depthWrite = false; sea.receiveShadow = true; seaGroup.add(sea);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(4.18, .06, 8, 48), new THREE.MeshBasicMaterial({color: '#9eeeff', transparent: true, opacity: .65}));
   ring.rotation.x = Math.PI / 2; ring.position.y = -.03; seaGroup.add(ring);
   G.sea = seaGroup; G.scene.add(seaGroup);
-  G.cam = new THREE.PerspectiveCamera(32, 1, .1, 50); G.cam.position.set(6.2, 3.9, 7.6); G.cam.lookAt(.15, .88, 0);
-  // Touch / mouse drag to spin the 3D boat 360 degrees
+  G.cam = new THREE.PerspectiveCamera(32, 1, .1, 50); updateCam();
+  // Touch / mouse drag to spin the 3D boat 360 degrees (horizontal = yaw, vertical = tilt)
   cv.style.touchAction = 'none'; cv.style.cursor = 'grab';
   cv.addEventListener('pointerdown', e => {
-    G.drag = true; G.lx = e.clientX; G.vel = 0; cv.style.cursor = 'grabbing';
+    G.drag = true; G.lx = e.clientX; G.ly = e.clientY; G.vel = 0; cv.style.cursor = 'grabbing';
     try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   });
   cv.addEventListener('pointermove', e => {
     if (!G.drag) return;
-    const dx = e.clientX - G.lx; G.lx = e.clientX;
-    G.yaw += dx * .013; G.vel = dx * .013; G.autoAt = performance.now() + 2600;
+    const dx = e.clientX - G.lx, dy = e.clientY - G.ly; G.lx = e.clientX; G.ly = e.clientY;
+    G.yaw += dx * .013; G.vel = dx * .013;
+    G.pitch = Math.max(8, Math.min(58, G.pitch + dy * .22));
+    updateCam();
+    G.autoAt = performance.now() + 2600;
   });
   const endDrag = () => { G.drag = false; cv.style.cursor = 'grab'; };
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 }
+function updateCam() {
+  if (!G.cam) return;
+  const k = Math.max(1, 1.05 / (G.cam.aspect || 1));
+  const dist = 10.2 * k, elRad = THREE.MathUtils.degToRad(G.pitch);
+  const h = Math.cos(elRad) * dist;
+  G.cam.position.set(h * .63, Math.sin(elRad) * dist + .3, h * .78);
+  G.cam.lookAt(.15, .88, 0);
+}
 function resize() {
   if (!G.r) return; const cv = $('#gvCanvas'), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
   G.r.setSize(w, h, false); G.cam.aspect = w / h; G.cam.updateProjectionMatrix();
-  const k = Math.max(1, 1.05 / G.cam.aspect); G.cam.position.set(6.2 * k, 3.9 * k, 7.6 * k); G.cam.lookAt(.15, .88, 0);
+  updateCam();
 }
 function rebuild() {
   if (!G.r) return;

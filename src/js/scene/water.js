@@ -13,8 +13,8 @@ export function makeSea(normals) {
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uT: {value: 0}, uDrift: {value: 0}, uN: {value: normals},
-      uDeep: {value: new THREE.Color('#065394')}, uShallow: {value: new THREE.Color('#14cfcf')},
-      uSky: {value: new THREE.Color('#9ce4ff')}, uSun: {value: new THREE.Color('#ffffff')}, uSunDir: {value: new THREE.Vector3(0, 1, 0)},
+      uDeep: {value: new THREE.Color('#023e7d')}, uShallow: {value: new THREE.Color('#06a7ba')},
+      uSky: {value: new THREE.Color('#8cdbff')}, uSun: {value: new THREE.Color('#ffffff')}, uSunDir: {value: new THREE.Vector3(0, 1, 0)},
       uScale: {value: .045}, uGlint: {value: 1}, uTex: {value: tex('water', {repeat: true})}, uTexAmt: {value: 0}, uTexMul: {value: new THREE.Vector3(1, 1, 1)},
     }]),
     vertexShader: `
@@ -61,7 +61,7 @@ export function makeSea(normals) {
         vec2 wp = vW.xz + vec2(uDrift, 0.);
         vec2 p = wp * uScale;
         vec3 n1 = nrm(p + vec2(uT * .02, uT * .012)), n2 = nrm(p * 1.95 + vec2(-uT * .014, uT * .022)), n3 = nrm(p * .36 + vec2(uT * .005, -uT * .007));
-        vec3 n = normalize(vec3(n1.x + n2.x + n3.x * 1.45, 6.4, n1.y + n2.y + n3.y * 1.45));
+        vec3 n = normalize(vec3(n1.x + n2.x + n3.x * 1.5, 5.1, n1.y + n2.y + n3.y * 1.5));
         float dist = length(vV);
         float near = clamp(1. - dist / 700., 0., 1.);
         float cyc = mod(uT, 22.), env = smoothstep(0., 3., cyc) * (1. - smoothstep(10., 13., cyc));
@@ -70,18 +70,18 @@ export function makeSea(normals) {
         n = normalize(n + vec3(1., 0., .15) * cos(ph) * env * 1.45 * near);
 
         vec3 V = normalize(vV);
-        float fres = pow(1. - max(dot(n, V), 0.), 3.1);
-        float far = smoothstep(50., 540., dist);
-        vec3 water = mix(uShallow, uDeep, clamp(.14 + .48 * (1. - V.y) + .46 * far + n.x * .2, 0., 1.));
+        float fres = pow(1. - max(dot(n, V), 0.), 3.4);
+        float far = smoothstep(65., 580., dist);
+        vec3 water = mix(uShallow, uDeep, clamp(.22 + .52 * (1. - V.y) + .46 * far + n.x * .24, 0., 1.));
 
-        // Subsurface emerald-turquoise glow through lifted 3D wave crests
-        float sss = clamp(vH * 1.35 + .18, 0., 1.) * near;
-        water += uShallow * sss * .24;
-        water *= .92 + .18 * smoothstep(-.25, .25, n.z + n.x);
+        // Crisp subsurface emerald glow on raised 3D wave crests + deeper trough contrast
+        float sss = clamp(vH * 1.45, 0., 1.) * near;
+        water += uShallow * sss * .22;
+        water *= .86 + .26 * smoothstep(-.24, .24, n.z + n.x);
 
-        // Shimmering tropical caustics close to the race lanes
-        float caus = caustic(wp * .014 + n1.xy * .035) * clamp(1. - dist / 280., 0., 1.);
-        water += mix(uShallow, vec3(1.), .45) * caus * .22 * uGlint;
+        // Crisp tropical caustics near the race lanes (not washed out)
+        float caus = caustic(wp * .016 + n1.xy * .03) * clamp(1. - dist / 240., 0., 1.);
+        water += mix(uShallow, vec3(.85, 1., 1.), .35) * caus * .16 * uGlint;
 
         if (uTexAmt > .001) {
           vec2 tp = wp * .05;
@@ -89,18 +89,18 @@ export function makeSea(normals) {
           water = mix(water, img * uTexMul, clamp(uTexAmt * 1.1, 0., .45) * clamp(1. - dist / 850., .2, 1.));
         }
 
-        vec3 col = mix(water, uSky, clamp(fres * .76, 0., .62));
+        vec3 col = mix(water, uSky, clamp(fres * .54, 0., .44));
         vec3 R = reflect(-V, n);
         float s = max(dot(R, normalize(uSunDir)), 0.);
-        col += uSun * (pow(s, 210.) * 2.7 + pow(s, 32.) * .32 + pow(s, 9.) * .08) * uGlint;
+        col += uSun * (pow(s, 240.) * 2.6 + pow(s, 36.) * .26 + pow(s, 10.) * .05) * uGlint;
 
         // Crisp sun sparkles & frothy wave-top foam lace
-        float sparkle = smoothstep(.982, 1., n2.y * n1.y) * clamp(1. - dist / 290., 0., 1.);
-        float chopFoam = smoothstep(.32, .56, vH + n1.x * .18) * clamp(1. - dist / 340., 0., 1.) * .38;
-        col += vec3(sparkle * .62);
-        float lace = texture2D(uN, wp * .024 + vec2(uT * .012, 0.)).x;
-        float foamMask = clamp(crest * (.34 + .58 * smoothstep(.38, .74, lace)) + chopFoam * smoothstep(.35, .7, lace), 0., .88);
-        col = mix(col, vec3(.97, .99, 1.), foamMask);
+        float sparkle = smoothstep(.985, 1., n2.y * n1.y) * clamp(1. - dist / 280., 0., 1.);
+        float chopFoam = smoothstep(.35, .58, vH + n1.x * .18) * clamp(1. - dist / 320., 0., 1.) * .34;
+        col += vec3(sparkle * .58);
+        float lace = texture2D(uN, wp * .026 + vec2(uT * .012, 0.)).x;
+        float foamMask = clamp(crest * (.36 + .58 * smoothstep(.42, .76, lace)) + chopFoam * smoothstep(.38, .72, lace), 0., .86);
+        col = mix(col, vec3(.98, .995, 1.), foamMask);
 
         gl_FragColor = vec4(col, 1.);
         #include <tonemapping_fragment>
