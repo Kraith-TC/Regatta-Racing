@@ -61,3 +61,76 @@ test('fill-in hint: with or without the first letter both count', () => {
   assert.ok(typedOk({q: 'be.....', opts: ['bedroom'], answers: ['bedroom'], typed: true}, 'droom'), 'a longer hint also counts');
   assert.ok(!typedOk({q: 'Which room has a bed?', opts: ['bedroom'], answers: ['bedroom'], typed: true}, 'edroom'), 'no hint in the question: the first letter is required');
 });
+
+test('fill-in contractions and full forms match both ways, strict apostrophe required', () => {
+  const mk = (a, q = 'Fill ___') => ({q, opts: [a], answers: [a], typed: true});
+  // can't <-> cannot <-> can not
+  for (const key of ["can't", 'cannot', 'can not']) {
+    const q = mk(key);
+    assert.ok(typedOk(q, "can't"), `${key} accepts can't`);
+    assert.ok(typedOk(q, 'cannot'), `${key} accepts cannot`);
+    assert.ok(typedOk(q, 'can not'), `${key} accepts can not`);
+    assert.ok(typedOk(q, 'can’t'), `${key} accepts curly apostrophe can’t`);
+    assert.ok(!typedOk(q, 'cant'), `${key} rejects missing apostrophe cant`);
+  }
+  // don't <-> do not, doesn't <-> does not, didn't <-> did not, won't <-> will not
+  const pairs = [
+    ["don't", 'do not', 'dont'],
+    ["doesn't", 'does not', 'doesnt'],
+    ["didn't", 'did not', 'didnt'],
+    ["won't", 'will not', 'wont'],
+    ["isn't", 'is not', 'isnt'],
+    ["aren't", 'are not', 'arent'],
+    ["haven't", 'have not', 'havent'],
+    ["hasn't", 'has not', 'hasnt'],
+    ["couldn't", 'could not', 'couldnt'],
+    ["shouldn't", 'should not', 'shouldnt'],
+    ["wouldn't", 'would not', 'wouldnt'],
+    ["I'm", 'I am', 'Im'],
+    ["you're", 'you are', 'youre'],
+    ["we're", 'we are', 'were'],
+    ["they're", 'they are', 'theyre'],
+    ["I've", 'I have', 'Ive'],
+    ["she'll", 'she will', 'shell'],
+    ["let's", 'let us', 'lets'],
+    ["don't go", 'do not go', 'dont go'],
+    ["can't swim", 'cannot swim', 'cant swim'],
+  ];
+  for (const [shortF, fullF, noApos] of pairs) {
+    assert.ok(typedOk(mk(shortF), fullF), `${shortF} -> ${fullF}`);
+    assert.ok(typedOk(mk(fullF), shortF), `${fullF} -> ${shortF}`);
+    assert.ok(!typedOk(mk(shortF), noApos), `${shortF} must reject ${noApos}`);
+    assert.ok(!typedOk(mk(fullF), noApos), `${fullF} must reject ${noApos}`);
+  }
+  // Ambiguous 's / 'd: "he is" accepts "he's" (but not "he has"); "he has gone" accepts "he's gone" (but not "he is gone")
+  assert.ok(typedOk(mk('he is'), "he's"));
+  assert.ok(!typedOk(mk('he is'), 'he has'));
+  assert.ok(typedOk(mk('he has gone'), "he's gone"));
+  assert.ok(!typedOk(mk('he has gone'), 'he is gone'));
+  assert.ok(typedOk(mk('I would like'), "I'd like"));
+  assert.ok(!typedOk(mk('I would like'), 'I had like'));
+});
+
+test('multi-line Word / ChatGPT quiz blocks parse directly', () => {
+  const txt = `
+1. She ___ to school every day.
+A. go
+*B. goes
+C. going
+D. gone
+
+2. [Hard] What is the past tense of "buy"?
+A) buyed
+B) bought
+C) buys
+D) buying
+Answer: B
+`;
+  const {qs, errs} = parseBank(txt);
+  assert.equal(errs.length, 0);
+  assert.equal(qs.length, 2);
+  assert.deepEqual(qs[0].opts, ['goes', 'go', 'going', 'gone']);
+  assert.equal(qs[0].hard, false);
+  assert.deepEqual(qs[1].opts, ['bought', 'buyed', 'buys', 'buying']);
+  assert.equal(qs[1].hard, true);
+});

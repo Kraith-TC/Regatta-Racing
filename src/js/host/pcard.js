@@ -12,8 +12,8 @@ export function playerCard(o) {
   const st = o.bot ? 'bot' : o.online ? 'on' : 'off';
   const name = el('b', {class: 'pn', text: o.name, title: t('rename')});
   const edit = () => {
-    const inp = el('input', {class: 'pin', value: o.name, maxlength: 16});
-    const done = ok => { if (!inp.isConnected) return; const v = inp.value.trim().slice(0, 16); inp.replaceWith(name); if (ok && v && v !== o.name) { name.textContent = v; o.onRename(v); } };
+    const inp = el('input', {class: 'pin', value: o.name, maxlength: 20});
+    const done = ok => { if (!inp.isConnected) return; const v = inp.value.normalize('NFC').trim().slice(0, 20); inp.replaceWith(name); if (ok && v && v !== o.name) { name.textContent = v; o.onRename(v); } };
     inp.onkeydown = e => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); e.stopPropagation(); };
     inp.onblur = () => done(true);
     name.replaceWith(inp); inp.focus(); inp.select();

@@ -10,7 +10,7 @@ import {makeBoat, flagMesh} from './boat.js';
 import {boatShadowTexture, waterlineFoamTexture, headlightTexture} from './textures.js';
 
 /** the TV camera looks at the race from the near side, turned CAM_YAW degrees towards the finish (0 = straight from the side), ELEV_DEG above the water */
-export const CAM_ELEV = 24.5, DEF_YAW = 44;
+export const CAM_ELEV = 23.5, DEF_YAW = 46;
 export const CAM_DIR = new THREE.Vector3(), FACE_Q = new THREE.Quaternion();   // both are updated in place by setCamYaw()
 export const CAM = {yaw: DEF_YAW};
 /** turn the camera: yaw degrees from the side view towards the finish. FACE_Q = orientation that makes a plane face the camera, +x of the plane = screen right */
@@ -24,11 +24,11 @@ setCamYaw(DEF_YAW);
 
 /** per hull type: picture, width in world units, bow socket + stern socket, head = [centre x, centre y, width] of the driver's head (fractions of the picture, y from top) */
 const TYPE = {
-  speed: {img: 'boat-speed', w: 5.6, bow: [.97, .28], stern: [.06, .48], mount: [.15, .52], head: [.45, .10, .20], headBoost: [.51, .165, .15], flag: [.30, .42]},
-  cat: {img: 'boat-cat', w: 6, bow: [.98, .2], stern: [.08, .62], head: [.47, .115, .095], flag: [.27, .52]},
-  jetski: {img: 'boat-jetski', w: 4.4, bow: [.96, .47], stern: [.06, .72], head: [.51, .10, .18], flag: [.30, .62]},
-  sail: {img: 'boat-sail', w: 6.6, bow: [.66, .93], stern: [.07, .95], head: [.23, .815, .07], flag: [.10, .95]},
-  duck: {img: 'boat-duck', w: 4.6, bow: [.95, .17], stern: [.06, .82], head: [.31, .345, .17], flag: [.12, .60]},
+  speed: {img: 'boat-speed', w: 5.6, bow: [.95, .36], stern: [.06, .48], mount: [.15, .52], head: [.45, .10, .20], headBoost: [.51, .165, .15], flag: [.30, .42]},
+  cat: {img: 'boat-cat', w: 6, bow: [.96, .34], stern: [.08, .62], head: [.47, .115, .095], flag: [.27, .52]},
+  jetski: {img: 'boat-jetski', w: 4.4, bow: [.94, .48], stern: [.06, .72], head: [.51, .10, .18], flag: [.30, .62]},
+  sail: {img: 'boat-sail', w: 6.6, bow: [.95, .44], stern: [.07, .86], head: [.35, .42, .12], flag: [.10, .86]},
+  duck: {img: 'boat-duck', w: 4.6, bow: [.93, .45], stern: [.06, .82], head: [.31, .345, .17], flag: [.12, .60]},
 };
 const names = (kind, list) => Object.fromEntries(list.split(' ').map(k => [k, kind + '-' + k]));
 const BOW = names('bow', 'shark dragon ram unicorn swordfish croc narwhal tiger hammerhead dolphin penguin icebreaker cannon lotus');
@@ -210,5 +210,5 @@ export function makeSpriteBoat(cfg) {
     setQuality(low) { isLow = !!low; reflGroup.visible = !isLow; },
   };
 }
-/** the one factory the game uses */
-export function makeAnyBoat(cfg) { return ART.img ? makeSpriteBoat(cfg) : makeBoat(cfg); }
+/** the one factory the game uses (new 3D-only hulls always use the 3D builder even if legacy pictures are toggled on) */
+export function makeAnyBoat(cfg) { return (ART.img && TYPE[cfg?.type]) ? makeSpriteBoat(cfg) : makeBoat(cfg); }

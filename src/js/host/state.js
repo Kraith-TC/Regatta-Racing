@@ -21,8 +21,11 @@ export function loadPrefs(saved) {
   saved = saved || {};   // old saves: the banana became the sea mine
   if (saved.itemW && 'banana' in saved.itemW) { saved.itemW.mine = saved.itemW.banana; delete saved.itemW.banana; }
   if ('bananaHit' in saved) { saved.mineHit = saved.bananaHit; delete saved.bananaHit; }
+  // One-time upgrade from old 2D-sprite default saves to Full 3D Three.js models
+  if ('bank' in saved && !saved.v3d) saved = {...saved, boatImg: false, v3d: 2};
   const p = deepMerge(DEF, saved);
   if (!p.bank || !String(p.bank).trim()) p.bank = DEF.bank;
+  if (!Array.isArray(p.banks)) p.banks = [];
   return p;
 }
 export function freshState() {

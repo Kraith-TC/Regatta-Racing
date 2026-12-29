@@ -7,7 +7,7 @@ Game đua thuyền 3D trả lời câu hỏi tiếng Anh cho lớp học. TV/má
 ## Chơi thế nào
 
 1. Mở game trên máy tính nối TV: `https://kraith-tc.github.io/Regatta-Racing/`
-2. Học sinh quét QR trên TV, nhập tên → mỗi người một thuyền (tối đa 15).
+2. Học sinh quét QR trên TV, nhập tên (hỗ trợ đầy đủ dấu tiếng Việt) → mỗi người một thuyền 3D (10 kiểu thuyền: Ca nô, Thuyền đôi, Mô tô nước, Thuyền buồm, Vịt vàng, Kỳ lân vòng xoay, Cưỡi cá mập, Thuyền chuối, Thuyền thúng VN, Tàu ngầm + hơn 45 phụ kiện 3D xoay 360°).
 3. Bấm **Start race**. Mỗi câu: học sinh chọn đáp án trên điện thoại.
 4. Hết giờ (hoặc tất cả đã trả lời): TV hiện đáp án đúng, các thuyền chạy:
    - Đúng: tăng tốc. Người đúng **nhanh nhất** được tăng tốc mạnh nhất.
@@ -39,7 +39,9 @@ Cùng định dạng CSV với Class Fighter / Answer Clash (Cài đặt → Câ
 |---|---|---|
 | Trắc nghiệm | `correct` = đáp án đúng, `wrong1-3` = 1 đến 3 đáp án sai | `She ___ to school every day.,goes,go,going,gone,` |
 | Đúng / sai | `correct` = `True` hoặc `False`, `wrong1` = cái còn lại, `wrong2-3` trống. Luôn hiện True trước, False sau | `The sun rises in the west.,False,True,,,` |
-| Điền từ | Câu có chỗ trống `___`, `correct` = từ cần điền, `wrong1-3` trống → học sinh gõ. Nhiều đáp án đúng ngăn bằng `/`. Nếu câu gợi ý chữ đầu (`h___`) thì gõ cả từ hay chỉ phần còn thiếu đều đúng | `I'm h___. Can I have a sandwich?,hungry,,,,` |
+| Điền từ | Câu có chỗ trống `___`, `correct` = từ cần điền, `wrong1-3` trống → học sinh gõ. Nhiều đáp án đúng ngăn bằng `/`. Tự động nhận cả dạng viết tắt (đủ dấu nháy `'`) lẫn viết đủ (`can't` ↔ `cannot` ↔ `can not`, `don't` ↔ `do not`...). Nếu câu gợi ý chữ đầu (`h___`) thì gõ cả từ hay chỉ phần còn thiếu đều đúng | `I'm h___. Can I have a sandwich?,hungry,,,,` |
+
+- Trong **Cài đặt → Câu hỏi**: có **Kho bộ đề đã lưu** (lọc theo nhãn lớp, tìm kiếm tức thì, đồng bộ Google Cloud), **Bảng sửa câu trực quan**, dán thẳng từ **Excel / Word / ChatGPT**, và nút **Copy lệnh tạo đề AI**.
 
 - `hard` = `x` → câu khó → hộp vật phẩm (dùng được cho cả 3 loại).
 - Câu có dấu phẩy hoặc ngoặc kép thì bọc trong `"..."`, ngoặc kép bên trong ghi `""`.

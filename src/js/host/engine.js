@@ -31,41 +31,54 @@ export function onlineIds() { return Object.entries(S().players).filter(([, p]) 
 /* ---------- players ---------- */
 /** main colours already used by other boats */
 export const takenColors = except => Object.entries(S().players).filter(([id, q]) => id !== except && q.boat).map(([, q]) => q.boat.c1);
-/** sanitise a boat config from a phone and make sure its main colour is unique in this race */
-export function fitBoat(pid, cfg) {
+/** tell every connected phone which main colours are currently taken by other players */
+export function broadcastTaken(except = null) {
+  broadcast(id => id === except ? null : {t: 'taken', taken: takenColors(id)});
+}
+/** sanitise a boat config from a phone and make sure its main colour is unique in this race without jumping unexpectedly */
+export function fitBoat(pid, cfg, wantColorChange = true) {
+  const cur = S().players[pid]?.boat?.c1;
   const b = cleanBoat(cfg), used = takenColors(pid);
-  if (used.includes(b.c1)) b.c1 = BOAT_COLORS.find(c => !used.includes(c)) || b.c1;
+  // If the player only changed an accessory (or kept their existing colour), NEVER steal their colour away!
+  if (cur && (!wantColorChange || b.c1 === cur)) { b.c1 = cur; return b; }
+  // If they tried to pick a colour already taken by another boat, keep their own current colour first instead of jumping to index 0
+  if (used.includes(b.c1)) {
+    b.c1 = (cur && !used.includes(cur)) ? cur : (BOAT_COLORS.find(c => !used.includes(c)) || cur || b.c1);
+  }
   return b;
 }
-export function setBoat(pid, cfg) {
+export function setBoat(pid, cfg, part = '') {
   const p = S().players[pid]; if (!p || S().phase !== 'lobby' || P().garage === false) return false;
-  p.boat = fitBoat(pid, cfg); syncScene(); UI.renderAll(); saveS(); return true;
+  const prevC1 = p.boat?.c1;
+  p.boat = fitBoat(pid, cfg, !part || part === 'c1' || part === 'dice');
+  if (p.boat.c1 !== prevC1) broadcastTaken(pid);
+  syncScene(); UI.renderAll(); saveS(); return true;
 }
 export function addPlayer(pid, name, bot = false, boat = null) {
   const s = S(); let p = s.players[pid];
-  if (p) { p.name = name; p.online = true; if (boat && s.phase === 'lobby' && P().garage !== false) p.boat = fitBoat(pid, boat); return p; }
+  if (p) { p.name = name; p.online = true; if (boat && s.phase === 'lobby' && P().garage !== false) p.boat = fitBoat(pid, boat, false); broadcastTaken(pid); return p; }
   if (Object.keys(s.players).length >= MAX_PLAYERS) return null;   // MAX_PLAYERS is Infinity: no cap
   const lane = freeLane(); if (lane < 0) return null;
   p = s.players[pid] = {name, lane, prog: 0, item: null, shield: -1, correct: 0, online: true, bot, av: AVATARS[lane % AVATARS.length], joinedAt: Date.now(), last: null};
-  { const used = takenColors(pid); const c1 = BOAT_COLORS.find(c => !used.includes(c)) || BOAT_COLORS[lane % BOAT_COLORS.length]; p.boat = boat && P().garage !== false ? fitBoat(pid, boat) : (bot ? randomBoat(c1) : cleanBoat({...randomBoat(c1), c1})); if (!boat) p.boat.c1 = c1; }
+  { const used = takenColors(pid); const c1 = BOAT_COLORS.find(c => !used.includes(c)) || BOAT_COLORS[lane % BOAT_COLORS.length]; p.boat = boat && P().garage !== false ? fitBoat(pid, boat, true) : (bot ? randomBoat(c1) : cleanBoat({...randomBoat(c1), c1})); if (!boat) p.boat.c1 = c1; }
   if (s.phase !== 'lobby') { p.prog = 0; p.late = true; }   // late joiner starts at 0 hidden progress; rank is calculated from hidden score
-  syncScene(); return p;
+  syncScene(); broadcastTaken(pid); return p;
 }
 export function removePlayer(pid) {
   delete S().players[pid]; delete S().ans[pid];
-  syncScene(); UI.renderAll(); saveS(); checkAllAnswered();
+  broadcastTaken(); syncScene(); UI.renderAll(); saveS(); checkAllAnswered();
 }
 export function renamePlayer(pid, name) {
-  const p = S().players[pid], nm = String(name || '').replace(/[<>]/g, '').trim().slice(0, 16); if (!p || !nm) return;
+  const p = S().players[pid], nm = String(name || '').normalize('NFC').replace(/[<>]/g, '').trim().slice(0, 20); if (!p || !nm) return;
   p.name = nm; sendTo(pid, {t: 'welcome', pid, sid: S().sid, ...meFor(pid), phase: S().phase});
   syncScene(); UI.renderAll(); saveS();
 }
 export function addBots(n = 2) {
   for (let i = 0; i < n; i++) { const id = 'bot_' + mkCode(6), k = Object.values(S().players).filter(p => p.bot).length + 1; if (!addPlayer(id, 'Bot ' + k, true)) break; }
-  AU.play('join'); UI.renderAll(); saveS();
+  AU.play('join'); broadcastTaken(); UI.renderAll(); saveS();
 }
-export function clearBots() { for (const id in S().players) if (S().players[id].bot) delete S().players[id]; syncScene(); UI.renderAll(); saveS(); }
-export function kickOffline() { for (const id in S().players) { const p = S().players[id]; if (!p.online && !p.bot) delete S().players[id]; } syncScene(); UI.renderAll(); saveS(); }
+export function clearBots() { for (const id in S().players) if (S().players[id].bot) delete S().players[id]; broadcastTaken(); syncScene(); UI.renderAll(); saveS(); }
+export function kickOffline() { for (const id in S().players) { const p = S().players[id]; if (!p.online && !p.bot) delete S().players[id]; } broadcastTaken(); syncScene(); UI.renderAll(); saveS(); }
 export function nudge(pid, d) {   // teacher fix: move a boat forward / back by d steps
   const p = S().players[pid]; if (!p) return;
   p.prog = Math.max(0, p.prog + d); SCENE.moveTo(pid, p.prog, d > 0 ? 'boost' : 'hit', 900); afterMove();

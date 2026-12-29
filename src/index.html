@@ -60,10 +60,12 @@
     <div class="lb-players"><div class="lb-ph" id="lbPh"></div><div id="lbList"></div></div>
   </section>
 
-  <aside id="board" class="panel"><div class="bd-h" id="bdH"></div><ol id="bdList"></ol></aside>
+  <div id="sideCol">
+    <aside id="board" class="panel"><div class="bd-h" id="bdH"></div><ol id="bdList"></ol></aside>
+    <div id="lateQr" class="panel hide"><div id="lateQrSvg"></div><div class="lq-meta"><b id="lateQrCode" class="num"></b><small id="lateQrLbl"></small></div></div>
+  </div>
   <div id="stage"><div id="zoomB" class="tch"><button class="btn ic" data-z="in">🔍＋</button><button class="btn ic" data-z="out">🔍－</button><button class="btn ic" data-z="l">◀</button><button class="btn ic" data-z="r">▶</button><button class="btn ic" data-z="auto">⟲</button></div><div id="feed"></div><div id="msg" class="hide"></div></div>
   <div id="mini"><div class="track"><span class="st"></span><span class="fi"></span><div id="miniDots"></div></div></div>
-  <div id="lateQr" class="panel hide"><div id="lateQrSvg"></div><div class="lq-meta"><b id="lateQrCode" class="num"></b><small id="lateQrLbl"></small></div></div>
 </div>
 <div id="banner"></div>
 <div id="glow"><i class="gb"></i><i class="gg"></i></div><div id="flash"></div><div id="itemfx"></div>
@@ -131,7 +133,7 @@
   <section id="phConnect" class="ph-scr"><div class="spin"></div><p id="phConnMsg"></p></section>
   <section id="phJoin" class="ph-scr hide">
     <div class="ph-logo">⛵</div><h1>Answer Regatta</h1>
-    <input id="phNameIn" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="go">
+    <input id="phNameIn" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="go">
     <button id="phGo" class="btn big go"></button>
   </section>
   <section id="phWait" class="ph-scr hide"><div class="ph-boat" id="phBoat">🚤</div><h2 id="phWaitT"></h2><p id="phWaitM"></p><div id="phRen"></div><button id="phGar" class="btn go"></button></section>

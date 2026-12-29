@@ -28,13 +28,87 @@ export function bankToCSV(qs) {
 }
 const norm = s => String(s).normalize('NFC').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"')
   .replace(/\s+/g, ' ').trim().replace(/^[\s.,!?;:"]+|[\s.,!?;:"]+$/g, '');
-/** Typed answer check: case/punctuation-insensitive; if the question shows a hint like "n___", the missing part also counts. */
+
+/** Unambiguous English contractions <-> full forms (apostrophe required on contractions). */
+const UNAMBIG_CONTR = [
+  [/\bcannot\b/g, 'can not'],
+  [/\bcan't\b/g, 'can not'],
+  [/\bwon't\b/g, 'will not'],
+  [/\bshan't\b/g, 'shall not'],
+  [/\bdon't\b/g, 'do not'],
+  [/\bdoesn't\b/g, 'does not'],
+  [/\bdidn't\b/g, 'did not'],
+  [/\bisn't\b/g, 'is not'],
+  [/\baren't\b/g, 'are not'],
+  [/\bwasn't\b/g, 'was not'],
+  [/\bweren't\b/g, 'were not'],
+  [/\bhaven't\b/g, 'have not'],
+  [/\bhasn't\b/g, 'has not'],
+  [/\bhadn't\b/g, 'had not'],
+  [/\bwouldn't\b/g, 'would not'],
+  [/\bcouldn't\b/g, 'could not'],
+  [/\bshouldn't\b/g, 'should not'],
+  [/\bmustn't\b/g, 'must not'],
+  [/\bneedn't\b/g, 'need not'],
+  [/\bmightn't\b/g, 'might not'],
+  [/\bdaren't\b/g, 'dare not'],
+  [/\bi'm\b/g, 'i am'],
+  [/\blet's\b/g, 'let us'],
+  [/\b(you|we|they|who|what|where|there|how)'re\b/g, '$1 are'],
+  [/\b(i|you|we|they|who|could|would|should|might|must)'ve\b/g, '$1 have'],
+  [/\b(i|you|he|she|it|we|they|that|there|who|what)'ll\b/g, '$1 will'],
+];
+const AMBIG_S = /\b(he|she|it|that|there|here|what|who|where|how|when|why|everyone|everybody|someone|somebody|nobody|nothing|everything)'s\b/;
+const AMBIG_D = /\b(i|you|he|she|it|we|they|that|there|who)'d\b/;
+
+/** Expand a normalized phrase into all valid canonical full-form variants (handles 's -> is/has and 'd -> would/had). */
+export function canonicalForms(str) {
+  let base = norm(str);
+  if (!base) return new Set();
+  for (const [re, rep] of UNAMBIG_CONTR) base = base.replace(re, rep);
+  base = base.replace(/\s+/g, ' ').trim();
+  let list = [base];
+  const expand = (re, alts) => {
+    for (let guard = 0; guard < 4; guard++) {
+      let changed = false;
+      const next = [];
+      for (const item of list) {
+        const m = item.match(re);
+        if (!m) { next.push(item); continue; }
+        changed = true;
+        for (const a of alts) next.push(item.slice(0, m.index) + m[1] + ' ' + a + item.slice(m.index + m[0].length));
+      }
+      list = next;
+      if (!changed) break;
+    }
+  };
+  expand(AMBIG_S, ['is', 'has']);
+  expand(AMBIG_D, ['would', 'had']);
+  return new Set(list.map(s => s.replace(/\s+/g, ' ').trim()));
+}
+
+/** Generate surface variants of a single answer so first-letter hints (e.g. c___ -> can't / cannot) also work both ways. */
+function surfaceVariants(a) {
+  const s = norm(a), out = new Set([s]);
+  if (s === "can't") { out.add('cannot'); out.add('can not'); }
+  else if (s === 'cannot' || s === 'can not') { out.add("can't"); out.add('cannot'); out.add('can not'); }
+  for (const f of canonicalForms(s)) out.add(f);
+  return [...out];
+}
+
+/** Typed answer check: case/punctuation-insensitive; accepts both contractions (with apostrophe) and full forms;
+ *  if the question shows a hint like "n___", the missing part also counts. */
 export function typedOk(q, text) {
   const x = norm(text); if (!x) return false;
-  const ans = (q.answers || q.opts).map(norm);
-  if (ans.includes(x)) return true;
+  const rawAns = (q.answers || q.opts).map(norm).filter(Boolean);
+  if (rawAns.includes(x)) return true;
+  const xForms = canonicalForms(x);
+  for (const a of rawAns) {
+    for (const af of canonicalForms(a)) if (xForms.has(af)) return true;
+  }
   const hs = [...String(q.q || '').toLowerCase().matchAll(/([a-z]{1,4})\s*(?:(?:[-–_.*]\s*){2,}|…+)/g)].map(m => m[1]);
-  return ans.some(a => hs.some(h => a.length > h.length && a.startsWith(h) && a.slice(h.length) === x));
+  if (!hs.length) return false;
+  return rawAns.some(a => surfaceVariants(a).some(v => hs.some(h => v.length > h.length && v.startsWith(h) && (v.slice(h.length) === x || [...canonicalForms(h + x)].some(cf => canonicalForms(a).has(cf))))));
 }
 const TF_T = /^(true|t|yes|right|correct|đúng|dung)$/i, TF_F = /^(false|f|no|wrong|incorrect|sai)$/i;
 /** Answer order for one question: shuffled, but a true/false question always shows True first, then False. */
@@ -46,6 +120,57 @@ export function optOrder(q, shuffle) {
   }
   return shuffle(ix);
 }
+/** Parse multi-line Word / PDF / ChatGPT quiz blocks:
+ *  1. She ___ to school.
+ *  A. go   *B. goes   C. going   D. gone   (or Answer: B / Đáp án: B) */
+export function parseQuizBlocks(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').map(s => s.trim());
+  const hasOptLine = lines.some(l => /^\*?[A-Da-d][.)]\s+\S/.test(l));
+  if (!hasOptLine) return null;
+  const blocks = []; let cur = null;
+  const optRe = /^(\*)?([A-Da-d])[.)]\s+(.+)$/;
+  const inlineOptsRe = /(?:^|\s)(\*?[A-Da-d][.)]\s+[^*]+?)(?=\s+\*?[A-Da-d][.)]\s+|$)/g;
+  const ansLineRe = /^(?:answer|ans|correct|key|đáp án|dap an)\s*[:=-]?\s*([A-Da-d])\b/i;
+  for (const line of lines) {
+    if (!line || line.startsWith('#') || line.startsWith('//')) continue;
+    const am = line.match(ansLineRe);
+    if (am && cur) { cur.ansLetter = am[1].toUpperCase(); continue; }
+    const om = line.match(optRe);
+    if (om && cur) {
+      // Check if multiple options sit on one line: "A. go   *B. goes   C. going   D. gone"
+      const multi = [...line.matchAll(inlineOptsRe)];
+      if (multi.length >= 2) {
+        for (const m of multi) {
+          const mm = m[1].trim().match(optRe);
+          if (mm) cur.opts.push({L: mm[2].toUpperCase(), txt: mm[3].replace(/\s*\((?:correct|right|đúng)\)\s*$/i, '').trim(), star: !!mm[1] || /\((?:correct|right|đúng)\)\s*$/i.test(mm[3])});
+        }
+      } else {
+        const rawTxt = om[3].trim(), starred = !!om[1] || /\((?:correct|right|đúng)\)\s*$/i.test(rawTxt) || /\s✓$/.test(rawTxt);
+        cur.opts.push({L: om[2].toUpperCase(), txt: rawTxt.replace(/\s*(?:\((?:correct|right|đúng)\)|✓)\s*$/i, '').trim(), star: starred});
+      }
+      continue;
+    }
+    // New question line
+    let qTxt = line.replace(/^(?:question|câu|cau|q)?\s*\d+[.):-]\s*/i, '').trim();
+    let hard = false;
+    if (/^\[(hard|khó|kho|\*|★)\]\s*/i.test(qTxt) || /\s*\[(hard|khó|kho|\*|★)\]$/i.test(qTxt)) {
+      hard = true; qTxt = qTxt.replace(/\s*\[(hard|khó|kho|\*|★)\]\s*/gi, ' ').trim();
+    }
+    if (qTxt) { cur = {q: qTxt, hard, opts: [], ansLetter: ''}; blocks.push(cur); }
+  }
+  const qs = [];
+  for (const b of blocks) {
+    if (!b.q || !b.opts.length) continue;
+    let rightIdx = b.opts.findIndex(o => o.star || (b.ansLetter && o.L === b.ansLetter));
+    if (rightIdx < 0) rightIdx = 0;
+    const right = b.opts[rightIdx].txt;
+    const wrongs = b.opts.filter((_, idx) => idx !== rightIdx).map(o => o.txt).filter(Boolean).slice(0, 3);
+    if (right && wrongs.length) qs.push({q: b.q, opts: [right, ...wrongs], hard: b.hard});
+    else if (right) qs.push({q: b.q, opts: [right], answers: right.split('/').map(s => s.trim()).filter(Boolean), typed: true, hard: b.hard});
+  }
+  return qs.length ? {qs, errs: []} : null;
+}
+
 export function parseBank(text) {
   const qs = [], errs = [];
   text = String(text || '').replace(/^﻿/, '');
@@ -65,6 +190,8 @@ export function parseBank(text) {
       return {qs, errs};
     } catch (e) { /* not JSON: fall through to text */ }
   }
+  const blockParsed = parseQuizBlocks(tt);
+  if (blockParsed) return blockParsed;
   let hardIdx = -1;
   text.split(/\r?\n/).forEach((raw, i) => {
     const line = raw.trim();

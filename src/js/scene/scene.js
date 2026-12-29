@@ -38,9 +38,9 @@ function camVectors() {
 camVectors();
 const themeIsDay = n => n === 'day';
 const THEMES = {
-  day: {elev: 38, azi: 205, turb: 1.6, ray: 2.4, mie: .003, mieG: .8, exp: .55, sea: ['#0058a3', '#08bfc4', '#aee9ff'], fog: '#bfe3f2', sun: '#ffffff', hemi: ['#cfe8ff', '#2d5a6b', 1.1], dir: 2.2, skyImg: 'sky'},
-  sunset: {elev: 3.2, azi: 248, turb: 9, ray: 3, mie: .006, mieG: .92, exp: .48, sea: ['#173a63', '#2b8a9a', '#ffb98a'], fog: '#e6a77e', sun: '#ffbe85', hemi: ['#ffcfa8', '#2a2440', .95], dir: 2.4, skyImg: 'sky-sunset'},
-  night: {night: true, elev: 24, azi: 200, exp: .88, sea: ['#041a33', '#0d4f73', '#3b3f8f'], fog: '#0c1330', sun: '#b8d4ff', hemi: ['#5a6ec0', '#0a0f22', .75], dir: .9},
+  day: {elev: 38, azi: 205, turb: 1.6, ray: 2.3, mie: .003, mieG: .8, exp: .58, sea: ['#004f9e', '#09c8d0', '#b4ecff'], fog: '#c2e7f7', sun: '#ffffff', hemi: ['#d6eeff', '#2a5f75', 1.18], dir: 2.35, skyImg: 'sky'},
+  sunset: {elev: 3.5, azi: 248, turb: 8.5, ray: 3, mie: .006, mieG: .92, exp: .52, sea: ['#163660', '#2b90a2', '#ffbc8c'], fog: '#eba97e', sun: '#ffc288', hemi: ['#ffd3ad', '#2c2444', 1.02], dir: 2.5, skyImg: 'sky-sunset'},
+  night: {night: true, elev: 24, azi: 200, exp: .92, sea: ['#041830', '#0e5882', '#3f459c'], fog: '#0b1330', sun: '#bfd9ff', hemi: ['#647ad1', '#0a1026', .84], dir: 1.05},
 };
 const SW = {dx: 1, dz: 0, k: .075, w: -.6};   // wave sets run along the track, against the boats; wave number, speed (same as the sea shader)
 const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -426,6 +426,7 @@ export const SCENE = {
     this.fx.update(dt); this.foam.update(dt, cv);
     this.course.setDrift(this.drift, this.scene, cv); this.course.update(t, !!this.T.night);
     this.water.material.uniforms.uT.value += dt; this.water.material.uniforms.uDrift.value = this.drift; this.wT = this.water.material.uniforms.uT.value;
+    this.water.position.x = this.camT.x;
     this.water.material.uniforms.uTexAmt.value = ART.img && tex('water', {repeat: true}).userData.ready ? this.texAmt : 0;
     if (this.skyImg) { this.skyImg.visible = ART.img && !!this.skyImg.material.map.userData.ready; this.skyImg.position.set(this.cam.position.x, 0, this.cam.position.z); }
     this.updateCamera(Math.min(.5, rawDt), minX, maxX);
@@ -436,6 +437,9 @@ export const SCENE = {
   updateCamera(dt, minX, maxX) {
     const fr = this.getFree ? this.getFree() : {x: 0, y: 0, w: innerWidth, h: innerHeight};
     const W = innerWidth, H = innerHeight, cam = this.cam;
+    const surging = this.cv > 7.2 && !this.focus;
+    const targetFov = surging ? 40.4 : 38;
+    cam.fov += (targetFov - cam.fov) * (1 - Math.exp(-3.5 * dt));
     cam.aspect = W / H;
     cam.setViewOffset(W, H, W / 2 - (fr.x + fr.w / 2), H / 2 - (fr.y + fr.h / 2) + (this.oyPx || 0), W, H);
     const LW = laneW(this.lanes); let cx, span, depth = (this.lanes - 1) * LW + 8;

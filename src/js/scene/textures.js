@@ -159,3 +159,40 @@ export function cloudTexture(size = 256) {
   }
   const t = _cloudTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+/** Woven bamboo basket texture for Vietnamese Thuyền Thúng and Nón Lá. */
+let _bambooTex = null;
+export function bambooWeaveTexture(size = 128) {
+  if (_bambooTex) return _bambooTex;
+  const c = canvas(size), g = c.getContext('2d');
+  g.fillStyle = '#c8964e'; g.fillRect(0, 0, size, size);
+  const step = 16;
+  for (let y = 0; y < size; y += step) {
+    for (let x = 0; x < size; x += step) {
+      const horiz = ((x / step + y / step) | 0) % 2 === 0;
+      g.fillStyle = horiz ? '#d9ab62' : '#b5813b';
+      g.fillRect(x + 1, y + 1, step - 2, step - 2);
+      g.fillStyle = 'rgba(70,40,10,.28)';
+      if (horiz) g.fillRect(x, y + step - 2, step, 2);
+      else g.fillRect(x + step - 2, y, 2, step);
+    }
+  }
+  const t = _bambooTex = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4);
+  t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** Warm teak wood deck planks texture. */
+let _teakTex = null;
+export function teakDeckTexture(size = 128) {
+  if (_teakTex) return _teakTex;
+  const c = canvas(size), g = c.getContext('2d');
+  g.fillStyle = '#c9935b'; g.fillRect(0, 0, size, size);
+  for (let y = 0; y < size; y += 16) {
+    g.fillStyle = (y / 16) % 2 ? '#d49f68' : '#be8750';
+    g.fillRect(0, y, size, 14);
+    g.fillStyle = '#5c3a1e';
+    g.fillRect(0, y + 14, size, 2);
+  }
+  const t = _teakTex = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
+  t.colorSpace = THREE.SRGBColorSpace; return t;
+}

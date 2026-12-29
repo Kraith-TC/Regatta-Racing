@@ -27,6 +27,26 @@ const out = join(root, 'dist/index.html');
 writeFileSync(out, html);
 // Ken's intro (2.5 s) + "By Kiên Khúc" watermark
 const brand = join(root, 'assets/brand/kk-brand.html');
-if (existsSync(brand)) execFileSync('python3', [join(root, 'scripts/add_brand.py'), out, 'Answer Regatta', brand], {stdio: 'inherit'});
+if (existsSync(brand)) {
+  const args = [join(root, 'scripts/add_brand.py'), out, 'Answer Regatta', brand];
+  let ran = false;
+  for (const py of ['python3', 'py']) {
+    try { execFileSync(py, args, {stdio: 'pipe'}); ran = true; break; } catch (_) {}
+  }
+  if (!ran) {
+    // Exact Node equivalent of add_brand.py when Python is not installed on Windows
+    const block = readFileSync(brand, 'utf8').replaceAll('{{TITLE}}', 'Answer Regatta').trim();
+    let page = readFileSync(out, 'utf8');
+    const oldRe = /<!--KK-BRAND-->[\s\S]*?<!--\/KK-BRAND-->/;
+    if (oldRe.test(page)) page = page.replace(oldRe, () => block);
+    else {
+      const headEnd = Math.max(0, page.indexOf('</head>'));
+      const sub = page.slice(headEnd), m = /<body[^>]*>/i.exec(sub);
+      if (m) { const idx = headEnd + m.index + m[0].length; page = page.slice(0, idx) + '\n' + block + page.slice(idx); }
+    }
+    writeFileSync(out, page);
+  }
+  console.log('Đã gắn intro + watermark vào', out);
+}
 const kb = (readFileSync(out).length / 1024).toFixed(0);
 console.log(`dist/index.html  ${kb} KB${dev ? ' (dev)' : ''}`);

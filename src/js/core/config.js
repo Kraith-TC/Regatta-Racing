@@ -23,9 +23,10 @@ export const ITEMS = {
 export const SND_CATS = ['click', 'join', 'start', 'suspense', 'boost', 'slow', 'item', 'rocket', 'hit', 'mine', 'shield', 'win'];
 
 export const DEF = {
-  lang: 'en', theme: 'day', quality: 'auto', camYaw: 44, boatSize: 125,   // boatSize: % of the old boat size on the TV   // camYaw: how far the TV camera is turned from the side view towards the finish (0-60 degrees)
+  v3d: 2,
+  lang: 'en', theme: 'day', quality: 'auto', camYaw: 46, boatSize: 125,   // boatSize: % of the old boat size on the TV   // camYaw: how far the TV camera is turned from the side view towards the finish (0-60 degrees)
   // play
-  qTime: 20, garage: true, boatImg: true, autoNext: false, nextDelay: 6, moveSec: 4.5, stepDist: 20, maxQ: 0, shuffleQ: true,
+  qTime: 20, garage: true, boatImg: false, autoNext: false, nextDelay: 6, moveSec: 4.5, stepDist: 20, maxQ: 0, shuffleQ: true,
   finishPct: 75,          // finish line = this % of the distance a perfect, always-fastest boat would cover
   fastBonus: 50,          // extra % for the fastest correct answer (slowest correct gets +0)
   noAnsStep: 30,          // % of a normal step when a player does not answer
@@ -41,5 +42,5 @@ export const DEF = {
   sizes: {ui: 100, q: 100, board: 100, tags: 100},
   // network
   phoneUrl: '', peerServer: '', fbUrl: '', fbKey: '', fbAuthDomain: '', room: '',
-  howtoSeen: false, bank: SAMPLE_BANK,
+  howtoSeen: false, bank: SAMPLE_BANK, bankId: '', bankName: '', banks: [],
 };

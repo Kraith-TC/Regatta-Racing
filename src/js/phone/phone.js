@@ -34,11 +34,14 @@ function top() {
   $('#phRank').textContent = PH.rank ? `#${PH.rank}/${PH.of}` : '';
 }
 /** a boat pick the host has not confirmed yet (it may be lost while the connection is down): the host's older copy must not overwrite it */
+const bkeyFor = pid => pid ? `${BKEY}_${pid}` : BKEY;
+const loadSavedBoat = pid => (pid && LS.get(bkeyFor(pid), null)) || LS.get(BKEY, null);
+const saveBoatLocal = (pid, boat) => { if (!boat) return; LS.set(BKEY, boat); if (pid) LS.set(bkeyFor(pid), boat); };
 const pending = () => PH.dirty && Date.now() - PH.dirtyAt < 30000;
-function sendBoat() { PH.dirty = true; PH.dirtyAt = PH.sentAt = Date.now(); PH.bseq++; send({t: 'boat', boat: PH.boat, seq: PH.bseq}); }
+function sendBoat(part = '') { PH.dirty = true; PH.dirtyAt = PH.sentAt = Date.now(); PH.bseq++; PH.lastPart = part; send({t: 'boat', boat: PH.boat, seq: PH.bseq, part}); }
 function me(m) {
-  if (m.boat && !pending()) { PH.boat = m.boat; LS.set(BKEY, m.boat); }
-  else if (m.boat && Date.now() - PH.sentAt > 3000 && JSON.stringify(m.boat) !== JSON.stringify(PH.boat)) sendBoat();   // the host still has the old boat: our pick was lost, send it again
+  if (m.boat && !pending()) { PH.boat = m.boat; saveBoatLocal(PH.pid, m.boat); }
+  else if (m.boat && Date.now() - PH.sentAt > 3000 && JSON.stringify(m.boat) !== JSON.stringify(PH.boat)) sendBoat(PH.lastPart || '');   // the host still has the old boat: our pick was lost, send it again
   if (m.taken) PH.taken = m.taken; if ('garage' in m) PH.garage = m.garage; if ('art' in m) ART.img = m.art; if (m.color) PH.color = m.color; if (m.rank) PH.rank = m.rank; if (m.of) PH.of = m.of; if (m.name) PH.name = m.name; if ('mates' in m) PH.mates = m.mates || []; if ('item' in m) setItem(m.item); top(); }
 function setItem(it) {
   const had = PH.item; PH.item = it || null;
@@ -103,12 +106,13 @@ function onMsg(m) {
   if (m.lang) { setLang(m.lang); texts(); }
   switch (m.t) {
     case 'hello': {
-      if (PH.pendingJoin) { const pj = PH.pendingJoin; PH.pendingJoin = null; send({t: 'join', pid: pj.pid, name: pj.name, boat: LS.get(BKEY, null)}); break; }
+      if (PH.pendingJoin) { const pj = PH.pendingJoin; PH.pendingJoin = null; send({t: 'join', pid: pj.pid, name: pj.name, boat: loadSavedBoat(pj.pid)}); break; }
       const saved = LS.get(KEY, null);
-      if (saved && saved.pid && saved.sid === m.sid) { PH.pid = saved.pid; PH.name = saved.name; send({t: 'join', pid: PH.pid, name: PH.name, boat: LS.get(BKEY, null)}); }
+      if (saved && saved.pid && saved.sid === m.sid) { PH.pid = saved.pid; PH.name = saved.name; send({t: 'join', pid: PH.pid, name: PH.name, boat: loadSavedBoat(PH.pid)}); }
       else { if (saved) LS.del(KEY); show('phJoin'); top(); }
       break;
     }
+    case 'taken': PH.taken = m.taken || []; GV.setTaken(PH.taken); break;
     case 'reset': $('#phChoice').classList.add('hide'); LS.del(KEY); Object.assign(PH, {pid: null, name: '', rank: 0, q: null}); setItem(null); $('#phNameIn').value = ''; show('phJoin'); top(); break;
     case 'welcome': {
       PH.pid = m.pid;
@@ -136,8 +140,8 @@ function wait(lobby) {
   $('#phWaitM').textContent = t('pWait');
   const r = $('#phRen'); r.innerHTML = '';
   if (lobby) {   // students can fix a typo in their name before the race starts
-    const i = el('input', {class: 'ph-in', value: PH.name, maxlength: 16});
-    r.append(i, el('button', {class: 'btn', text: '✔', onclick: () => { const n = i.value.replace(/\s+/g, ' ').trim().slice(0, 16); if (n) send({t: 'rename', name: n}); }}));
+    const i = el('input', {class: 'ph-in', value: PH.name, maxlength: 20});
+    r.append(i, el('button', {class: 'btn', text: '✔', onclick: () => { const n = i.value.normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 20); if (n) send({t: 'rename', name: n}); }}));
   }
   $('#phGar').classList.toggle('hide', !(lobby && PH.garage));
   show('phWait');
@@ -207,16 +211,16 @@ export function initPhone() {
   document.title = 'Answer Regatta · ' + ROOM;
   setLang('en'); texts(); top();
   $('#phGo').onclick = () => {
-    const n = $('#phNameIn').value.replace(/\s+/g, ' ').trim().slice(0, 16);
+    const n = $('#phNameIn').value.normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 20);
     if (!n) { $('#phNameIn').focus(); $('#phNameIn').style.borderColor = '#ff4d5e'; return; }
     snd('tap'); PH.name = n; PH.pid = PH.pid || ('p_' + mkCode(10));
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
     if (!PH.conn || !PH.conn.open) { PH.pendingJoin = {pid: PH.pid, name: n}; connect(); return; }
     PH.pendingJoin = null;
-    send({t: 'join', pid: PH.pid, name: n, boat: LS.get(BKEY, null)});
+    send({t: 'join', pid: PH.pid, name: n, boat: LS.get(bkeyFor(PH.pid), null)});
   };
   $('#phNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#phGo').click(); });
-  $('#phGar').onclick = () => { snd('tap'); GV.open(PH.boat, PH.taken, cfg => { PH.boat = cfg; LS.set(BKEY, cfg); sendBoat(); }); };
+  $('#phGar').onclick = () => { snd('tap'); GV.open(PH.boat, PH.taken, (cfg, part) => { PH.boat = cfg; saveBoatLocal(PH.pid, cfg); sendBoat(part || ''); }); };
   $('#gvDone').onclick = () => GV.close();
   $('#gvDice').onclick = () => GV.dice();
   $('#pcUse').onclick = () => { $('#phChoice').classList.add('hide'); useItem(); };

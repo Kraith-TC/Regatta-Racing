@@ -25,12 +25,22 @@ const opt = async (p, i) => p.locator('.gv-opt:not([disabled])').nth(i).click();
 await opt(a, 3);                       // type: sail
 await tab(a, 1); const taken = await a.locator('.gv-opt').first().evaluate(e => e.style.background); await opt(a, 0);
 await tab(a, 3); await opt(a, 2);      // bow dragon
-await tab(a, 7); await opt(a, 1);      // trail rainbow
+await a.locator('.gv-tab').last().click(); await opt(a, 1);      // trail rainbow
 await a.waitForTimeout(500); await tab(a, 4); await a.screenshot({path: join(out, 'garage-phone-top.png')});
 await a.click('#gvDone');
-// bob picks Alice's colour: it must be refused/dimmed (unique)
+// bob opens garage; Alice reopens garage and changes color + accessory while Bob's garage is open:
+// Bob's colour must NEVER jump, and Alice's colour must be dimmed live on Bob's screen!
 await b.click('#phGar'); await b.waitForSelector('#phGarage:not(.hide)'); await tab(b, 1);
+const bobC1Before = await tv.evaluate(() => Object.values(window.__AR.G.S.players)[1].boat.c1);
 const dim = await b.locator('.gv-opt.used').count(); if (dim < 1) fail('taken colours are not dimmed on the second phone');
+// Bob changes hat & bow accessories -> Alice's and Bob's colours must stay completely unchanged
+await tab(b, 7); await opt(b, 4); // crown hat
+await tab(b, 3); await opt(b, 14); // lotus bow
+await tv.waitForTimeout(600);
+const bobC1After = await tv.evaluate(() => Object.values(window.__AR.G.S.players)[1].boat.c1);
+if (bobC1Before !== bobC1After) fail(`Bob colour jumped when changing accessories: ${bobC1Before} -> ${bobC1After}`);
+await b.screenshot({path: join(out, 'garage-phone-3d-parts.png')});
+await b.click('#gvDone');
 await tv.waitForTimeout(800);
 const boats = await tv.evaluate(() => Object.values(window.__AR.G.S.players).map(p => p.boat));
 console.log(JSON.stringify(boats));

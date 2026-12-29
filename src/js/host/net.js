@@ -48,7 +48,7 @@ function onClose(conn) {
     const p = G.S.players[pid]; if (p) { p.online = false; E.syncScene(); UI.renderAll(); saveS(); }
   }
 }
-const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+const cleanName = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 20);
 function onMsg(conn, m) {
   if (!m || typeof m !== 'object') return;
   const S = G.S;
@@ -64,7 +64,7 @@ function onMsg(conn, m) {
     E.syncScene(); UI.renderAll(); saveS();
   } else if (m.t === 'boat') {
     if (m.seq !== undefined) { if (m.seq < (conn._bseq || 0)) return; conn._bseq = m.seq; }   // an older pick arriving late must not undo a newer one
-    if (E.setBoat(conn._pid, m.boat)) conn.send({t: 'welcome', pid: conn._pid, sid: G.S.sid, ...E.meFor(conn._pid), phase: G.S.phase, bseq: m.seq});
+    if (E.setBoat(conn._pid, m.boat, m.part)) conn.send({t: 'welcome', pid: conn._pid, sid: G.S.sid, ...E.meFor(conn._pid), phase: G.S.phase, bseq: m.seq});
   } else if (m.t === 'rename') {
     const p = S.players[conn._pid], nm = cleanName(m.name); if (!p || !nm || S.phase !== 'lobby') return;
     p.name = nm; conn.send({t: 'welcome', pid: conn._pid, sid: S.sid, ...E.meFor(conn._pid), phase: S.phase}); E.syncScene(); UI.renderAll(); saveS();
