@@ -98,7 +98,7 @@ body.tv .tch:not(#zoomB) { display: none !important; }
 @keyframes upBob { to { translate: 0 -18%; } }
 @keyframes dropRow { 0%, 30% { background: #ff3b4f44; } }
 
-#stage { grid-column: 1; grid-row: 3; position: relative; min-height: 0; }
+#stage { grid-column: 1; grid-row: 3; position: relative; min-height: 0; user-select: none; -webkit-user-select: none; }
 #feed { position: absolute; left: 0; bottom: 0; display: flex; flex-direction: column-reverse; gap: calc(var(--u) * 6); pointer-events: none; }
 #feed div { padding: .25em .7em; border-radius: .5em; background: #000c; border-left: calc(var(--u) * 6) solid var(--c); font-weight: 800; font-size: calc(var(--u) * 24 * var(--su)); animation: popin .3s; }
 #msg { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: .6em 1em; border-radius: .6em; background: #000d; border: 2px solid var(--acc); font-size: calc(var(--u) * 30 * var(--su)); font-weight: 800; text-align: center; max-width: 80%; }
@@ -109,7 +109,7 @@ body.tv .tch:not(#zoomB) { display: none !important; }
 #miniDots { position: absolute; inset: 0 10px; }
 #miniDots i { position: absolute; top: 50%; width: calc(var(--u) * 22); height: calc(var(--u) * 22); margin: calc(var(--u) * -11) 0 0 calc(var(--u) * -11); border-radius: 50%; background: var(--c); border: 2px solid #fff; transition: left .6s; box-shadow: 0 2px 4px #0008; }
 
-#tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
 .tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .25em; padding: .12em .5em .12em .15em; border-radius: 99px; white-space: nowrap;
   background: #000c; border: calc(var(--u) * 3) solid var(--c); font-family: var(--name); font-weight: 900; line-height: 1.25; font-size: calc(var(--u) * 20 * var(--st)); color: #fff; will-change: transform; }
 .tag .tp { display: grid; place-items: center; min-width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--c); color: #fff; font-family: var(--nums); -webkit-text-stroke: 1.2px #000; paint-order: stroke fill; }
@@ -196,7 +196,8 @@ body.moving #qPanel { transform: translateY(-135%); opacity: 0; pointer-events: 
 @keyframes ifxIc { 0% { transform: translateX(-60vw) rotate(-30deg); } 25% { transform: none; } 100% { transform: scale(1.15); } }
 
 /* teacher zoom buttons over the race */
-#zoomB { position: absolute; right: calc(var(--u) * 12); bottom: calc(var(--u) * 12); z-index: 6; display: flex; gap: calc(var(--u) * 6); opacity: .55; transition: opacity .2s; }
+#zoomB { position: absolute; right: calc(var(--u) * 12); bottom: calc(var(--u) * 12); z-index: 6; display: flex; gap: calc(var(--u) * 6); opacity: .55; transition: opacity .2s; user-select: none; -webkit-user-select: none; }
+#zoomB .btn { user-select: none; -webkit-user-select: none; }
 #zoomB:hover { opacity: 1; }
 .stand .medal img { height: calc(var(--u) * 94); width: auto; filter: drop-shadow(0 calc(var(--u) * 6) calc(var(--u) * 8) #0009); }
 .stand.r1 .medal img { height: calc(var(--u) * 108); }

@@ -46,7 +46,7 @@ const THEMES = {
 const SW = {dx: 1, dz: 0, k: .075, w: -.6};   // wave sets run along the track, against the boats; wave number, speed (same as the sea shader)
 const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const rnd = (a, b) => a + Math.random() * (b - a);
-const EDGE_START = 14, EDGE_FINISH = 18;   // sea kept visible before the start gate / after the finish line
+const EDGE_START = 10, EDGE_FINISH = 18;   // sea kept visible before the start gate / after the finish line
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 const hue = h => { const f = n => { const k = (n + h * 12) % 12; return .35 + .65 * (.5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
@@ -92,6 +92,7 @@ export const SCENE = {
   /** teacher setting: how far the camera is turned from the side view towards the finish (0-60 degrees) */
   setYaw(deg, live = false) {   // live = the slider is still moving: skip the (heavier) sky + sun rebuild until it is released
     this.baseYaw = deg;
+    if (this.orbit) { this.orbit.yawT = deg; this.orbit.elevT = CAM_ELEV; }
     if (Math.abs(CAM.yaw - deg) > .01) {
       setCamYaw(deg); camVectors();
       const wy = -THREE.MathUtils.degToRad(CAM.yaw);
@@ -334,29 +335,42 @@ export const SCENE = {
       this.moveTo(pid, target, i === 0 ? 'boostFast' : 'boost', baseMs + i * stepMs);
     });
   },
-  /* teacher view: auto = frame the pack; manual = zoom in/out and slide along the track (never past the start / finish margins) */
-  view: {manual: false, zoom: 1, x: 0}, dragging: false, halfX: 30, wpp: .05,
-  viewManual() { const v = this.view; if (!v.manual) { v.manual = true; v.x = this.camT.x; v.zoom = 1; } return v; },
+  /* teacher view: auto = frame the pack; manual = smooth 3D orbit, zoom & slide without distance jumps */
+  view: {manual: false, zoom: 1, x: 0, baseD: 60}, orbit: {yawT: DEF_YAW, elevT: CAM_ELEV}, dragging: false, halfX: 30, wpp: .05,
+  viewManual() {
+    const v = this.view;
+    if (!v.manual) {
+      v.manual = true; v.x = this.camT.x; v.zoom = 1; v.baseD = Math.max(18, this.camD || 60);
+      this.orbit.yawT = CAM.yaw; this.orbit.elevT = CAM.elev;
+    }
+    return v;
+  },
   /** buttons: dz = zoom factor, dx = slide in 0.4-screen steps */
-  viewBy(dz, dx) { const v = this.viewManual(); v.zoom = clamp(v.zoom * (dz || 1), .2, 8); v.x += (dx || 0) * this.halfX * .4; },
-  /** drag: move the map by dxPx screen pixels (the picture follows the finger / mouse 1:1) */
-  panPx(dxPx) { const v = this.viewManual(); v.x -= dxPx * this.wpp; },
-  /** drag to orbit the 3D camera around the race (horizontal = yaw, vertical = pitch/elevation) */
+  viewBy(dz, dx) { const v = this.viewManual(); v.zoom = clamp(v.zoom * (dz || 1), .2, 8); v.x += (dx || 0) * Math.min(60, Math.abs(this.halfX) || 30) * .4; },
+  /** drag: move the map by dxPx screen pixels (works cleanly at any orbit angle without dividing by 0) */
+  panPx(dxPx) {
+    const v = this.viewManual();
+    const scale = Math.min(.25, Math.abs(this.wpp) || .05);
+    const dir = RX >= 0 ? 1 : -1;
+    v.x -= dxPx * scale * dir;
+  },
+  /** drag to smoothly orbit the 3D camera around the race (horizontal = 360 deg yaw, vertical = pitch/elevation) */
   orbitPx(dxPx, dyPx) {
     this.viewManual();
-    setCamAngles(CAM.yaw - dxPx * .26, CAM.elev + dyPx * .2);
-    camVectors();
-    const wy = -THREE.MathUtils.degToRad(CAM.yaw);
-    for (const B of this.boats.values()) B.boat.root.traverse(o => { if (o.userData.face) o.quaternion.copy(FACE_Q); if (o.userData.waterYaw) o.rotation.y = wy; });
+    this.orbit.yawT -= dxPx * .32;
+    this.orbit.elevT = clamp(this.orbit.elevT + dyPx * .22, 8, 70);
   },
   /** wheel / pinch: zoom by factor f keeping the spot under the cursor fixed; nx = cursor offset from the centre of the picture, -1..1 */
   zoomAt(f, nx = 0) {
-    const v = this.viewManual(), z0 = v.zoom, z1 = clamp(z0 * f, this.zMin || .2, 8), r = z1 / z0;
-    v.zoom = z1; v.x += nx * this.halfX * (1 - 1 / r);
+    const v = this.viewManual(), z0 = v.zoom, z1 = clamp(z0 * f, this.zMin || .15, 8), r = z1 / z0;
+    v.zoom = z1;
+    const hx = clamp(this.halfX || 30, -80, 80);
+    v.x += nx * hx * (1 - 1 / r);
   },
   viewAuto() {
     this.view.manual = false; this.view.zoom = 1;
-    setCamAngles(this.baseYaw ?? DEF_YAW, CAM_ELEV); camVectors();
+    this.orbit.yawT = this.baseYaw ?? DEF_YAW; this.orbit.elevT = CAM_ELEV;
+    setCamAngles(this.orbit.yawT, this.orbit.elevT); camVectors();
     const wy = -THREE.MathUtils.degToRad(CAM.yaw);
     for (const B of this.boats.values()) B.boat.root.traverse(o => { if (o.userData.face) o.quaternion.copy(FACE_Q); if (o.userData.waterYaw) o.rotation.y = wy; });
   },
@@ -503,26 +517,53 @@ export const SCENE = {
       else { let a = lo3, b = 700; if (!fits(b)) a = b; else for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (fits(m)) b = m; else a = m; } want = b; }
       fits(want); oyT = clamp(-oy, -tV * .6, tV * .6) / Math.tan(vf / 2) * H / 2;   // pixels to slide the picture so the fleet sits in the middle
     }
+    // Smoothly damp 3D orbit angles (silky glide with gentle inertia!)
+    const ok2 = 1 - Math.exp(-(this.dragging ? 18 : 11) * dt);
+    if (Math.abs(this.orbit.yawT - CAM.yaw) > .005 || Math.abs(this.orbit.elevT - CAM.elev) > .005) {
+      setCamAngles(CAM.yaw + (this.orbit.yawT - CAM.yaw) * ok2, CAM.elev + (this.orbit.elevT - CAM.elev) * ok2);
+      camVectors();
+      const wy = -THREE.MathUtils.degToRad(CAM.yaw);
+      for (const B of this.boats.values()) B.boat.root.traverse(o => { if (o.userData.face) o.quaternion.copy(FACE_Q); if (o.userData.waterYaw) o.rotation.y = wy; });
+    }
     const vw = this.view, rx = RX;   // rx: screen-right is not exactly world x
     if (!fb) {
-      // the picture never shows more sea than a margin before the start gate and after the finish line; both gates (every lane) always fit
       const hz = (this.lanes - 1) * LW / 2 + 3, x0 = -4 - EDGE_START, x1 = this.finishX + EDGE_FINISH;
-      const tE = tanH * .9;   // and a little screen space too, so a gate is never glued to the edge
+      const tE = tanH * .9;
       const lim = D => [Math.min(edgeCx(x0, -hz, D, -tE), edgeCx(x0, hz, D, -tE)), Math.max(edgeCx(x1, -hz, D, tE), edgeCx(x1, hz, D, tE))];
-      let lo2 = lo, hi2 = 3000;   // farthest camera distance at which the whole course still fills the picture (exact, perspective included)
-      if (lim(lo2)[0] >= lim(lo2)[1]) hi2 = lo2; else for (let i = 0; i < 40; i++) { const m = (lo2 + hi2) / 2; const [a, b] = lim(m); if (a < b) lo2 = m; else hi2 = m; }
-      const maxD = Math.max(lo, hi2);
-      this.zMin = want / maxD;
-      if (vw.manual) { vw.zoom = clamp(vw.zoom, this.zMin, 8); want = clamp(want / vw.zoom, 8, 1100); cx = vw.x; }
-      const [a, b] = lim(want);
-      cx = a > b ? (a + b) / 2 : clamp(cx, a, b);
-      if (vw.manual) vw.x = cx;
+      if (vw.manual) {
+        // Manual 3D orbit/zoom: keep baseD locked so orbiting to front/back view NEVER pushes zoom out!
+        const sideView = Math.abs(rx) >= .55;
+        let maxD = 360;
+        if (sideView) {
+          let lo2 = lo, hi2 = 3000;
+          if (lim(lo2)[0] >= lim(lo2)[1]) hi2 = lo2; else for (let i = 0; i < 40; i++) { const m = (lo2 + hi2) / 2; const [a, b] = lim(m); if (a < b) lo2 = m; else hi2 = m; }
+          maxD = Math.max(lo, hi2);
+        }
+        this.zMin = Math.min(.25, (vw.baseD || 60) / maxD);
+        vw.zoom = clamp(vw.zoom, this.zMin, 8);
+        want = clamp((vw.baseD || 60) / vw.zoom, 10, 420);
+        if (sideView) {
+          const [a, b] = lim(want);
+          cx = a > b ? (a + b) / 2 : clamp(vw.x, a, b);
+        } else {
+          cx = clamp(vw.x, x0, x1);
+        }
+        vw.x = cx;
+      } else {
+        let lo2 = lo, hi2 = 3000;
+        if (lim(lo2)[0] >= lim(lo2)[1]) hi2 = lo2; else for (let i = 0; i < 40; i++) { const m = (lo2 + hi2) / 2; const [a, b] = lim(m); if (a < b) lo2 = m; else hi2 = m; }
+        const maxD = Math.max(lo, hi2);
+        this.zMin = want / maxD;
+        const [a, b] = lim(want);
+        cx = a > b ? (a + b) / 2 : clamp(cx, a, b);
+      }
     }
-    const k = 1 - Math.exp(-(this.dragging ? 22 : vw.manual && !fb ? 8 : 1.8) * dt);
+    const k = 1 - Math.exp(-(this.dragging ? 20 : vw.manual && !fb ? 10 : 1.8) * dt);
     if (vw.manual || fb) oyT = 0; this.oyPx = (this.oyPx || 0) + (oyT - (this.oyPx || 0)) * k;
     this.camD += (want - this.camD) * k;
     if (this.scene.fog) { this.scene.fog.near = Math.max(420, this.camD * 1.6); this.scene.fog.far = this.scene.fog.near + 1480; }   // keep foreground & mid-ground boats crystal-clear
-    this.halfX = want * tanH / rx; this.wpp = this.camD * tanH / rx * 2 / fr.w;   // world x per screen pixel right now
+    const safeRx = Math.abs(rx) < .35 ? .35 * Math.sign(rx || 1) : rx;
+    this.halfX = want * tanH / safeRx; this.wpp = this.camD * tanH / safeRx * 2 / fr.w;   // world x per screen pixel right now
     this.camT.x += (cx - this.camT.x) * k; this.camT.z += ((fb ? fb.z : 0) - this.camT.z) * k;
     const dir = CAM_DIR;
     cam.position.copy(this.camT).addScaledVector(dir, this.camD);

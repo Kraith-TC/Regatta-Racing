@@ -155,142 +155,158 @@ function syncActiveBank(csvText) {
 
 function tabQ(p) {
   if (!Array.isArray(P().banks)) P().banks = [];
-  const tipInfo = el('div', {class: 'info q-tip', text: t('qPasteHint')});
-  const statInfo = el('div', {class: 'info q-stat'});
+  const statInfo = el('div', {class: 'q-drop-stat'});
   const updateStat = (txt = P().bank) => {
     const r = parseBank(txt);
     statInfo.innerHTML = '';
-    statInfo.append(`✔ ${t('qOk', {n: r.qs.length})} · ⭐ ${t('hardN', {n: r.qs.filter(x => x.hard).length})}`);
-    if (P().bankName) statInfo.append(el('span', {class: 'q-cur-badge', text: ` · 📂 ${P().bankName}`}));
-    if (r.errs.length) statInfo.append(el('span', {class: 'err', text: ` · ${t('badLines')}: ${r.errs.slice(0, 12).join(', ')}`}));
+    statInfo.append(el('span', {class: 'q-ok', text: `✔ ${t('qOk', {n: r.qs.length})} · ⭐ ${t('hardN', {n: r.qs.filter(x => x.hard).length})}`}));
+    if (P().bankName) statInfo.append(el('span', {class: 'q-cur-badge', text: `📂 ${P().bankName}`}));
+    if (r.errs.length) statInfo.append(el('span', {class: 'err', text: `${t('badLines')}: ${r.errs.slice(0, 8).join(', ')}`}));
     return r;
   };
   updateStat();
 
-  // Hidden file input ALWAYS present in #setPane so file import works in any mode (and tests/sample.mjs)
-  const fi = el('input', {type: 'file', accept: '.csv,.txt,.tsv,.json,text/*', class: 'hide'});
-  fi.onchange = async () => {
-    const f = fi.files[0]; if (!f) return;
-    const raw = (await f.text()).replace(/^﻿/, '');
+  const loadFile = async f => {
+    if (!f) return;
+    const raw = (await f.text()).replace(/^\ufeff/, '');
     const baseName = f.name.replace(/\.(csv|tsv|txt|json)$/i, '');
     P().bankId = ''; P().bankName = baseName;
     syncActiveBank(raw);
-    fi.value = '';
     buildSettings();
   };
 
-  /* ---------- 1. Saved Question Sets Library ---------- */
-  const libSec = el('section', {class: 'sgrp qlib'});
-  const curSet = P().banks.find(b => b.id === P().bankId);
-  const nameIn = el('input', {class: 'tin', value: curSet ? curSet.name : (P().bankName || ''), placeholder: t('qSetName')});
-  const tagIn = el('input', {class: 'tin qtag-in', value: curSet ? (curSet.tag || '') : '', placeholder: t('qSetTag') + ' (KET, IELTS, Kids…)'});
-  const saveBtn = el('button', {class: 'btn go sm', text: '💾 ' + t('qSaveSet'), onclick: () => {
-    const nm = nameIn.value.trim() || `Set ${P().banks.length + 1}`;
-    const tg = tagIn.value.trim() || 'General';
-    let item = P().bankId && P().banks.find(b => b.id === P().bankId);
-    if (item && item.name.toLowerCase() === nm.toLowerCase()) {
-      item.name = nm; item.tag = tg; item.csv = P().bank; item.updatedAt = Date.now();
-    } else {
-      item = {id: 'b_' + mkCode(8), name: nm, tag: tg, csv: P().bank, updatedAt: Date.now()};
-      P().banks.unshift(item);
-      P().bankId = item.id;
-    }
-    P().bankName = nm;
-    changed('bank'); buildSettings();
-  }});
-  const newSetBtn = el('button', {class: 'btn sm', text: '➕ ' + t('qNewSet'), onclick: () => {
-    const nm = `New Set ${P().banks.length + 1}`;
-    const blankCsv = bankToCSV([{q: 'Example: She ___ to school every day.', opts: ['goes', 'go', 'going', 'gone'], hard: false}]).replace(/^﻿/, '');
-    const item = {id: 'b_' + mkCode(8), name: nm, tag: tagIn.value.trim() || 'KET', csv: blankCsv, updatedAt: Date.now()};
-    P().banks.unshift(item); P().bankId = item.id; P().bankName = nm;
-    Q_MODE = 'vis'; syncActiveBank(blankCsv); buildSettings();
-  }});
+  // Hidden file input ALWAYS present in #setPane so instant click & tests/sample.mjs work
+  const fi = el('input', {type: 'file', accept: '.csv,.txt,.tsv,.json,text/*', class: 'hide'});
+  fi.onchange = async () => { await loadFile(fi.files[0]); fi.value = ''; };
 
-  const libSearch = el('input', {type: 'search', class: 'tin qfind', value: LIB_FIND, placeholder: '🔍 ' + t('qLibSearch')});
-  const libList = el('div', {class: 'qlib-list'});
-  const tagsRow = el('div', {class: 'qtags'});
-  const drawLib = () => {
-    tagsRow.innerHTML = ''; libList.innerHTML = '';
-    const allTags = ['all', ...new Set(['Kids', 'KET', 'Teens', 'IELTS', ...P().banks.map(b => b.tag).filter(Boolean)])];
-    for (const tg of allTags) {
-      const b = el('button', {class: 'qpill' + (LIB_TAG === tg ? ' on' : ''), text: tg === 'all' ? t('qAll') : tg, onclick: () => { LIB_TAG = tg; drawLib(); }});
-      tagsRow.append(b);
-    }
-    if (!P().banks.length) {
-      libList.append(el('div', {class: 'qempty', text: t('qNoSets')}));
-      return;
-    }
-    const q = LIB_FIND.trim().toLowerCase();
-    const shown = P().banks.filter(b => (LIB_TAG === 'all' || (b.tag || '').toLowerCase() === LIB_TAG.toLowerCase()) && (!q || b.name.toLowerCase().includes(q) || (b.tag || '').toLowerCase().includes(q) || (b.csv || '').toLowerCase().includes(q)));
-    for (const b of shown) {
-      const parsed = parseBank(b.csv || '');
-      const on = b.id === P().bankId;
-      let armed = false;
-      const delBtn = el('button', {class: 'qdel', text: '🗑', title: 'Delete', onclick: e => {
-        e.stopPropagation();
-        if (!armed) { armed = true; delBtn.textContent = '✕?'; delBtn.classList.add('armed'); setTimeout(() => { armed = false; delBtn.textContent = '🗑'; delBtn.classList.remove('armed'); }, 2500); return; }
-        P().banks = P().banks.filter(x => x.id !== b.id);
-        if (P().bankId === b.id) { P().bankId = ''; P().bankName = ''; }
-        changed('bank'); buildSettings();
-      }});
-      const card = el('div', {class: 'qset-card' + (on ? ' on' : ''), onclick: () => {
-        P().bankId = b.id; P().bankName = b.name; syncActiveBank(b.csv || ''); buildSettings();
-      }},
-        el('div', {class: 'qset-top'}, el('b', {text: b.name}), b.tag ? el('span', {class: 'qtag', text: b.tag}) : null),
-        el('div', {class: 'qset-sub'}, el('span', {text: `${parsed.qs.length} Q · ⭐${parsed.qs.filter(x => x.hard).length}`}), on ? el('em', {text: '✓ ' + t('qLoadSet')}) : null, delBtn),
-      );
-      libList.append(card);
-    }
-  };
-  libSearch.oninput = () => { LIB_FIND = libSearch.value; drawLib(); };
-  drawLib();
-
-  libSec.append(
-    el('div', {class: 'qlib-head'}, el('h3', {text: '📚 ' + t('qLib')}), libSearch),
-    el('div', {class: 'qlib-save'}, nameIn, tagIn, saveBtn, newSetBtn),
-    tagsRow, libList
+  /* ---------- 1. Fast CSV Upload / Dropzone Hero ---------- */
+  const dropZone = el('div', {class: 'q-drop'},
+    el('div', {class: 'q-drop-main'},
+      el('button', {class: 'btn go', text: '📂 ' + t('importQ'), onclick: () => fi.click()}),
+      el('div', {class: 'q-drop-info'},
+        el('b', {text: 'Kéo thả file CSV vào đây hoặc bấm nút để nạp nhanh'}),
+        statInfo,
+      ),
+    ),
+    el('div', {class: 'q-drop-acts'},
+      el('button', {class: 'btn sm', text: '⬇ ' + t('sampleFile'), onclick: () => download('answer_regatta_sample.csv', '\ufeff' + SAMPLE_BANK.trim().replace(/\r?\n/g, '\r\n'), 'text/csv;charset=utf-8')}),
+      el('button', {class: 'btn sm', text: '💾 ' + t('exportQ'), onclick: () => download((P().bankName || 'answer_regatta_questions').replace(/[^\w\u00C0-\u024F-]+/g, '_') + '.csv', bankToCSV(parseBank(P().bank).qs), 'text/csv;charset=utf-8')}),
+    ),
   );
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+  dropZone.addEventListener('drop', async e => {
+    e.preventDefault(); dropZone.classList.remove('over');
+    const f = e.dataTransfer?.files?.[0];
+    if (f) await loadFile(f);
+  });
 
-  /* ---------- 2. Toolbar (Mode switch + File / AI actions) ---------- */
-  const aiBtn = el('button', {class: 'btn sm', text: '🤖 ' + t('qAiBtn'), onclick: async () => {
-    try { await navigator.clipboard.writeText(AI_PROMPT); aiBtn.textContent = '✓ ' + t('qAiCopied'); } catch (e) { window.prompt(t('qAiBtn'), AI_PROMPT); }
-    setTimeout(() => { aiBtn.textContent = '🤖 ' + t('qAiBtn'); }, 2400);
-  }});
+  /* ---------- 2. Clean 3-tab Sub-navigation ---------- */
+  const qCnt = parseBank(P().bank).qs.length;
   const bar = el('div', {class: 'qbar'},
-    seg([['vis', '📋 ' + t('qModeVis')], ['txt', '📄 ' + t('qModeTxt')]], Q_MODE, v => { Q_MODE = v; buildSettings(); }),
-    el('div', {class: 'sp'}),
-    el('button', {class: 'btn sm', text: '📂 ' + t('importQ'), onclick: () => fi.click()}),
-    el('button', {class: 'btn sm', text: '💾 ' + t('exportQ'), onclick: () => download((P().bankName || 'answer_regatta_questions').replace(/[^\w\u00C0-\u024F-]+/g, '_') + '.csv', bankToCSV(parseBank(P().bank).qs), 'text/csv;charset=utf-8')}),
-    aiBtn,
-    el('button', {class: 'btn sm', text: '⬇ ' + t('sampleFile'), onclick: () => download('answer_regatta_sample.csv', '\ufeff' + SAMPLE_BANK.trim().replace(/\r?\n/g, '\r\n'), 'text/csv;charset=utf-8')}),
-    el('button', {class: 'btn sm', text: '↺ ' + t('sampleQ'), onclick: () => { P().bankId = ''; P().bankName = 'Sample'; syncActiveBank(DEF.bank); buildSettings(); }}),
+    seg([
+      ['vis', `📋 ${t('qModeVis')} (${qCnt})`],
+      ['txt', '📄 ' + t('qModeTxt')],
+      ['lib', `📚 ${t('qLib')} (${P().banks.length})`],
+    ], Q_MODE, v => { Q_MODE = v; buildSettings(); }),
   );
 
-  /* ---------- 3. Editor Body (Visual Table OR Fast Paste Textarea) ---------- */
+  /* ---------- 3. Active Sub-tab Content ---------- */
   const body = el('div', {class: 'qbody'});
-  if (Q_MODE === 'txt') {
+  if (Q_MODE === 'lib') {
+    const libSec = el('section', {class: 'sgrp qlib'});
+    const curSet = P().banks.find(b => b.id === P().bankId);
+    const nameIn = el('input', {class: 'tin', value: curSet ? curSet.name : (P().bankName || ''), placeholder: t('qSetName')});
+    const tagIn = el('input', {class: 'tin qtag-in', value: curSet ? (curSet.tag || '') : '', placeholder: t('qSetTag') + ' (KET, IELTS…)'});
+    const saveBtn = el('button', {class: 'btn go sm', text: '💾 ' + t('qSaveSet'), onclick: () => {
+      const nm = nameIn.value.trim() || `Set ${P().banks.length + 1}`;
+      const tg = tagIn.value.trim() || 'General';
+      let item = P().bankId && P().banks.find(b => b.id === P().bankId);
+      if (item && item.name.toLowerCase() === nm.toLowerCase()) {
+        item.name = nm; item.tag = tg; item.csv = P().bank; item.updatedAt = Date.now();
+      } else {
+        item = {id: 'b_' + mkCode(8), name: nm, tag: tg, csv: P().bank, updatedAt: Date.now()};
+        P().banks.unshift(item); P().bankId = item.id;
+      }
+      P().bankName = nm; changed('bank'); buildSettings();
+    }});
+    const newSetBtn = el('button', {class: 'btn sm', text: '➕ ' + t('qNewSet'), onclick: () => {
+      const nm = `New Set ${P().banks.length + 1}`;
+      const blankCsv = bankToCSV([{q: 'Example: She ___ to school every day.', opts: ['goes', 'go', 'going', 'gone'], hard: false}]).replace(/^\ufeff/, '');
+      const item = {id: 'b_' + mkCode(8), name: nm, tag: tagIn.value.trim() || 'KET', csv: blankCsv, updatedAt: Date.now()};
+      P().banks.unshift(item); P().bankId = item.id; P().bankName = nm;
+      Q_MODE = 'vis'; syncActiveBank(blankCsv); buildSettings();
+    }});
+    const libSearch = el('input', {type: 'search', class: 'tin qfind', value: LIB_FIND, placeholder: '🔍 ' + t('qLibSearch')});
+    const libList = el('div', {class: 'qlib-list'});
+    const tagsRow = el('div', {class: 'qtags'});
+    const drawLib = () => {
+      tagsRow.innerHTML = ''; libList.innerHTML = '';
+      const allTags = ['all', ...new Set(['Kids', 'KET', 'Teens', 'IELTS', ...P().banks.map(b => b.tag).filter(Boolean)])];
+      for (const tg of allTags) {
+        tagsRow.append(el('button', {class: 'qpill' + (LIB_TAG === tg ? ' on' : ''), text: tg === 'all' ? t('qAll') : tg, onclick: () => { LIB_TAG = tg; drawLib(); }}));
+      }
+      if (!P().banks.length) { libList.append(el('div', {class: 'qempty', text: t('qNoSets')})); return; }
+      const q = LIB_FIND.trim().toLowerCase();
+      const shown = P().banks.filter(b => (LIB_TAG === 'all' || (b.tag || '').toLowerCase() === LIB_TAG.toLowerCase()) && (!q || b.name.toLowerCase().includes(q) || (b.tag || '').toLowerCase().includes(q) || (b.csv || '').toLowerCase().includes(q)));
+      for (const b of shown) {
+        const parsed = parseBank(b.csv || '');
+        const on = b.id === P().bankId;
+        let armed = false;
+        const delBtn = el('button', {class: 'qdel', text: '🗑', title: 'Delete', onclick: e => {
+          e.stopPropagation();
+          if (!armed) { armed = true; delBtn.textContent = '✕?'; delBtn.classList.add('armed'); setTimeout(() => { armed = false; delBtn.textContent = '🗑'; delBtn.classList.remove('armed'); }, 2500); return; }
+          P().banks = P().banks.filter(x => x.id !== b.id);
+          if (P().bankId === b.id) { P().bankId = ''; P().bankName = ''; }
+          changed('bank'); buildSettings();
+        }});
+        libList.append(el('div', {class: 'qset-card' + (on ? ' on' : ''), onclick: () => {
+          P().bankId = b.id; P().bankName = b.name; syncActiveBank(b.csv || ''); buildSettings();
+        }},
+          el('div', {class: 'qset-top'}, el('b', {text: b.name}), b.tag ? el('span', {class: 'qtag', text: b.tag}) : null),
+          el('div', {class: 'qset-sub'}, el('span', {text: `${parsed.qs.length} Q · ⭐${parsed.qs.filter(x => x.hard).length}`}), on ? el('em', {text: '✓ ' + t('qLoadSet')}) : null, delBtn),
+        ));
+      }
+    };
+    libSearch.oninput = () => { LIB_FIND = libSearch.value; drawLib(); };
+    drawLib();
+    libSec.append(
+      el('div', {class: 'qlib-save'}, nameIn, tagIn, saveBtn, newSetBtn),
+      el('div', {class: 'qlib-head'}, tagsRow, libSearch),
+      libList,
+    );
+    body.append(libSec);
+  } else if (Q_MODE === 'txt') {
+    const aiBtn = el('button', {class: 'btn sm', text: '🤖 ' + t('qAiBtn'), onclick: async () => {
+      try { await navigator.clipboard.writeText(AI_PROMPT); aiBtn.textContent = '✓ ' + t('qAiCopied'); } catch (e) { window.prompt(t('qAiBtn'), AI_PROMPT); }
+      setTimeout(() => { aiBtn.textContent = '🤖 ' + t('qAiBtn'); }, 2400);
+    }});
     const ta = el('textarea', {class: 'bank', spellcheck: 'false'}); ta.value = P().bank;
     ta.oninput = () => updateStat(ta.value);
     const applyTxt = () => { updateStat(ta.value); syncActiveBank(ta.value); };
     ta.onchange = applyTxt;
-    body.append(ta, el('div', {class: 'row'},
-      el('button', {class: 'btn go', text: '✔ ' + t('applyQ'), onclick: applyTxt}),
-      el('button', {class: 'btn', text: '✨ ' + t('qFormatCsv'), onclick: () => {
-        const parsed = parseBank(ta.value);
-        if (parsed.qs.length) { ta.value = bankToCSV(parsed.qs).replace(/^﻿/, ''); applyTxt(); }
-      }}),
-    ));
+    body.append(
+      el('div', {class: 'row'},
+        el('button', {class: 'btn go sm', text: '✔ ' + t('applyQ'), onclick: applyTxt}),
+        aiBtn,
+        el('button', {class: 'btn sm', text: '✨ ' + t('qFormatCsv'), onclick: () => {
+          const parsed = parseBank(ta.value);
+          if (parsed.qs.length) { ta.value = bankToCSV(parsed.qs).replace(/^\ufeff/, ''); applyTxt(); }
+        }}),
+        el('button', {class: 'btn sm', text: '↺ ' + t('sampleQ'), onclick: () => { P().bankId = ''; P().bankName = 'Sample'; syncActiveBank(DEF.bank); buildSettings(); }}),
+      ),
+      ta,
+    );
   } else {
     let qs = parseBank(P().bank).qs;
     const commitQs = (rebuild = false) => {
       const valid = qs.filter(q => q.q.trim() && (q.typed ? q.answers.some(Boolean) : q.opts[0]?.trim()));
-      const csv = bankToCSV(valid).replace(/^﻿/, '');
+      const csv = bankToCSV(valid).replace(/^\ufeff/, '');
       updateStat(csv);
       syncActiveBank(csv);
       if (rebuild) drawRows();
     };
     const qFindIn = el('input', {type: 'search', class: 'tin qfind', value: Q_FIND, placeholder: '🔍 ' + t('qSearch')});
-    const filterRow = el('div', {class: 'qtags'});
     const rowsBox = el('div', {class: 'qrows'});
     const addQ = kind => {
       if (kind === 'tf') qs.unshift({q: 'New statement…', opts: ['True', 'False'], hard: false});
@@ -301,7 +317,6 @@ function tabQ(p) {
     };
     const addBar = el('div', {class: 'qvis-top'},
       qFindIn,
-      filterRow,
       el('div', {class: 'sp'}),
       el('button', {class: 'btn go sm', text: t('qAddMC'), onclick: () => addQ('mc')}),
       el('button', {class: 'btn sm', text: t('qAddTF'), onclick: () => addQ('tf')}),
@@ -309,15 +324,10 @@ function tabQ(p) {
     );
 
     const drawRows = () => {
-      filterRow.innerHTML = ''; rowsBox.innerHTML = '';
-      for (const [id, lab] of [['all', t('qAll')], ['mc', t('qMC')], ['tf', t('qTF')], ['gap', t('qGap')], ['hard', '⭐ ' + t('qHardOnly')]]) {
-        filterRow.append(el('button', {class: 'qpill' + (Q_KIND === id ? ' on' : ''), text: lab, onclick: () => { Q_KIND = id; drawRows(); }}));
-      }
+      rowsBox.innerHTML = '';
       const f = Q_FIND.trim().toLowerCase();
       qs.forEach((item, idx) => {
         const kind = qKindOf(item);
-        if (Q_KIND === 'hard' && !item.hard) return;
-        if (Q_KIND !== 'all' && Q_KIND !== 'hard' && kind !== Q_KIND) return;
         if (f && !(item.q.toLowerCase().includes(f) || (item.answers || item.opts).some(o => String(o).toLowerCase().includes(f)))) return;
 
         const star = el('button', {class: 'qstar' + (item.hard ? ' on' : ''), text: '⭐', title: t('hard'), onclick: () => {
@@ -371,7 +381,7 @@ function tabQ(p) {
     body.append(addBar, rowsBox);
   }
 
-  p.append(tipInfo, statInfo, libSec, bar, body, fi);
+  p.append(dropZone, bar, body, fi);
 }
 function tabItems(p) {
   p.append(fld(t('itemEvery'), '', sl('itemEvery', 0, 10, 1, '')));

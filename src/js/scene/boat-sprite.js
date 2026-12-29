@@ -13,10 +13,10 @@ import {boatShadowTexture, waterlineFoamTexture, headlightTexture} from './textu
 export const CAM_ELEV = 23.5, DEF_YAW = 46;
 export const CAM_DIR = new THREE.Vector3(), FACE_Q = new THREE.Quaternion();   // both are updated in place by setCamAngles()
 export const CAM = {yaw: DEF_YAW, elev: CAM_ELEV};
-/** turn and tilt the camera: yaw (-75..75 deg from side view), elev (10..64 deg above water). */
+/** turn and tilt the camera: yaw (unconstrained 360 deg orbit), elev (8..70 deg above water). */
 export function setCamAngles(yawDeg, elevDeg = CAM.elev) {
-  const yaw = Math.max(-75, Math.min(75, +yawDeg || 0));
-  const elev = Math.max(10, Math.min(64, +elevDeg || CAM_ELEV));
+  const yaw = +yawDeg || 0;
+  const elev = Math.max(8, Math.min(70, +elevDeg || CAM_ELEV));
   CAM.yaw = yaw; CAM.elev = elev;
   CAM_DIR.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elev), THREE.MathUtils.degToRad(-yaw));
   const z = CAM_DIR.clone(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);

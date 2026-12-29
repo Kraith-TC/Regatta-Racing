@@ -72,6 +72,7 @@ function initView(stage) {
   const frame = () => { const r = stage.getBoundingClientRect(); return {cx: r.left + r.width / 2, hw: Math.max(50, r.width) / 2}; };
   stage.style.touchAction = 'none'; stage.style.cursor = 'grab';
   stage.addEventListener('contextmenu', e => e.preventDefault());
+  stage.addEventListener('selectstart', e => e.preventDefault());
   stage.addEventListener('wheel', e => {   // smooth: zoom by how far the wheel / touchpad moved, around the cursor
     e.preventDefault(); if (!SCENE.ok) return;
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, f = frame();
@@ -81,6 +82,8 @@ function initView(stage) {
   const gap = () => { const [a, b] = [...ptr.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('button')) return;
+    e.preventDefault();
+    window.getSelection?.()?.removeAllRanges?.();
     const pan = e.button === 2 || e.shiftKey;   // Left-drag rotates the 3D view; Right-drag or Shift+Left-drag pans along the track
     ptr.set(e.pointerId, {x: e.clientX, y: e.clientY, pan}); try { stage.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     stage.style.cursor = 'grabbing';

@@ -13,6 +13,7 @@ import {
   bambooWeaveTexture, bambooBumpTexture, teakDeckTexture, teakBumpTexture,
   metalRivetsBumpTexture, fabricBumpTexture,
 } from './textures.js';
+import {BLENDER_BOWS, BLENDER_BOATS, makeBlenderSlot} from './blender-parts.js';
 
 export const BOAT_LEN = 4.6;
 
@@ -1048,23 +1049,79 @@ const HAT = {
 };
 
 /* ============================================================
+   SOCKET TABLE + ANIMATED ATTACHMENTS FOR ALL 10 BLENDER BOATS
+   ============================================================ */
+const BOAT_SOCKETS = {
+  speed:   {deck: .38, bow: {x: 2.26, y: .52, pitch: .16, scale: 1, collar: true}, top: [-.35, .44], back: {x: -2.38, y: .12}, flag: [-1.88, .58, .58], driver: [-.46, .92]},
+  cat:     {deck: .5,  bow: {x: 2.04, y: .52, pitch: .12, scale: 1, collar: true}, top: [-.3, .54],  back: {x: -2.08, y: .22}, flag: [-1.72, .56, .98], driver: [-.42, 1.02]},
+  jetski:  {deck: .32, bow: {x: 1.7,  y: .46, pitch: .18, scale: .88, collar: true}, top: [-.65, .56], back: {x: -1.74, y: .08}, flag: [-1.38, .38, .44], driver: [-.22, .98]},
+  sail:    {deck: .46, bow: {x: 2.34, y: .6,  pitch: .16, scale: .96, collar: true}, top: [.38, .5],   back: {x: -2.38, y: .14}, flag: [-2.08, .6, .52],  driver: [-1.52, .94]},
+  duck:    {deck: .92, bow: {x: 1.88, y: .62, pitch: .08, scale: .74, collar: true}, top: [-.75, .95], back: {x: -2.08, y: .32}, flag: [-1.72, .96, .55], driver: [-.36, 1.36]},
+  unicorn: {deck: 1.02,bow: {x: 2.26, y: .42, pitch: .1,  scale: .74, collar: true}, top: [-.85, 1.05],back: {x: -2.35, y: .22}, flag: [-1.85, .5, .75],  driver: [-.28, 1.38]},
+  shark:   {deck: .94, bow: {x: 2.34, y: .82, pitch: .18, scale: .72, collar: true}, top: [-.92, .9],  back: {x: -2.25, y: .16}, flag: [-1.45, .9, .58],  driver: [-.36, 1.28]},
+  banana:  {deck: .78, bow: {x: 2.38, y: .94, pitch: .24, scale: .84, collar: true}, top: [-.85, .76], back: {x: -2.15, y: .2},  flag: [-1.62, .52, .88], driver: [-.15, 1.08]},
+  basket:  {deck: .56, bow: {x: 1.82, y: .7,  pitch: .12, scale: .9,  collar: true}, top: [-.55, .56], back: {x: -1.82, y: .32}, flag: [-1.42, .74, .82], driver: [-.12, .98]},
+  sub:     {deck: 1.5, bow: {x: 2.24, y: .52, pitch: .08, scale: .88, collar: true}, top: [-.88, 1.05],back: {x: -2.38, y: .32}, flag: [-1.72, .95, 0],   driver: [-.04, 1.5]},
+};
+
+/* ============================================================
    MAIN 3D BOAT FACTORY
    ============================================================ */
 export function makeBoat(cfg) {
   mats();
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const p1 = new THREE.MeshPhysicalMaterial({color: cfg.c1, roughness: .34, metalness: .06, clearcoat: .72, clearcoatRoughness: .16});
-  const p2 = new THREE.MeshStandardMaterial({color: cfg.c2, roughness: .4, metalness: .1, emissive: '#000'});
-  const suitMat = new THREE.MeshStandardMaterial({color: cfg.c1, bumpMap: fabricBumpTexture(), bumpScale: .022, roughness: .86, metalness: .0});
-  const vestMat = new THREE.MeshStandardMaterial({color: cfg.c2, bumpMap: fabricBumpTexture(), bumpScale: .022, roughness: .82, metalness: .0});
+  const fab = fabricBumpTexture(), riv = metalRivetsBumpTexture();
+  const p1 = new THREE.MeshPhysicalMaterial({color: cfg.c1, roughness: .32, metalness: .06, clearcoat: .72, clearcoatRoughness: .16});
+  const p1Satin = new THREE.MeshStandardMaterial({color: cfg.c1, bumpMap: fab, bumpScale: .014, roughness: .54, metalness: .02});
+  const p1Metal = new THREE.MeshStandardMaterial({color: cfg.c1, bumpMap: riv, bumpScale: .028, roughness: .34, metalness: .38});
+  const p2 = new THREE.MeshStandardMaterial({color: cfg.c2, roughness: .38, metalness: .1, emissive: '#000'});
+  const p2Satin = new THREE.MeshStandardMaterial({color: cfg.c2, bumpMap: fab, bumpScale: .014, roughness: .56, metalness: .02, emissive: '#000'});
+  const suitMat = new THREE.MeshStandardMaterial({color: cfg.c1, bumpMap: fab, bumpScale: .022, roughness: .84, metalness: .0});
+  const vestMat = new THREE.MeshStandardMaterial({color: cfg.c2, bumpMap: fab, bumpScale: .022, roughness: .78, metalness: .0});
   p1.color.set(cfg.c1); p2.color.set(cfg.c2);
   p1.userData.hex = cfg.c1;
 
+  const hullMatMap = {
+    mat_c1: p1, mat_c1_satin: p1Satin, mat_c1_metal: p1Metal,
+    mat_c2: p2, mat_c2_satin: p2Satin,
+    mat_deck: M.deck, mat_bamboo: M.bamboo, mat_tar: M.tar,
+    mat_wood: M.wood, mat_woodDark: M.woodDark, mat_seat: M.seat, mat_rubber: M.rubber,
+    mat_glass: M.glass, mat_steel: M.steel, mat_brass: M.brass, mat_gold: M.gold,
+    mat_navRed: M.navRed, mat_navGreen: M.navGreen, mat_lampOn: M.lampOn, mat_gaugeFace: M.gaugeFace,
+  };
+
   const spin = [], sway = [];
-  const S = (TYPES[cfg.type] || TYPES.speed)(body, p1, p2, spin, sway, cfg);
+  const type = BLENDER_BOATS.has(cfg.type) ? cfg.type : 'speed';
+  const S = BOAT_SOCKETS[type];
+  body.add(makeBlenderSlot('boat_' + type, {mats: hullMatMap}));
+
+  // Keep dynamic animated parts attached to their Blender hulls (billowing sail, wagging shark tail, spinning sub prop)
+  if (type === 'sail' && (!cfg || cfg.top === 'none')) {
+    const rig = TOP.sail(p1, p2);
+    rig.position.set(.38, .5, 0);
+    body.add(rig);
+    body.userData.autoSail = rig;
+  } else if (type === 'shark') {
+    const tailPiv = new THREE.Group(); tailPiv.position.set(-1.82, .42, 0); body.add(tailPiv);
+    tailPiv.add(rot(scl(mesh(new THREE.ConeGeometry(.38, .88, 12), p1Satin, -.35, 0, 0), 1, .8, .55), 0, 0, Math.PI / 2));
+    const upperFluke = scl(mesh(new THREE.ConeGeometry(.35, 1.28, 10), p1Satin, -.92, .5, 0), 1, 1, .2); upperFluke.rotation.z = .68; tailPiv.add(upperFluke);
+    const lowerFluke = scl(mesh(new THREE.ConeGeometry(.27, .86, 10), p1Satin, -.86, -.28, 0), 1, 1, .2); lowerFluke.rotation.z = 2.35; tailPiv.add(lowerFluke);
+    sway.push({obj: tailPiv, amp: .28, freq: 7});
+  } else if (type === 'sub') {
+    const prop = new THREE.Group(); prop.position.set(-2.32, .38, 0);
+    prop.add(rot(mesh(new THREE.ConeGeometry(.14, .28, 10), M.brass, -.08, 0, 0), 0, 0, Math.PI / 2));
+    for (let i = 0; i < 4; i++) {
+      const piv = new THREE.Group(); piv.rotation.x = i * Math.PI / 2;
+      piv.add(rot(scl(mesh(new THREE.SphereGeometry(.22, 10, 8), M.gold, 0, .22, 0), .24, 1.05, .55), .38, 0, 0));
+      prop.add(piv);
+    }
+    body.add(prop); spin.push(prop);
+  }
 
   // 1. Bow Figurehead mounted cleanly on the hull's prow centerline with a 3D escutcheon collar
-  const bowObj = BOW[cfg.bow] && BOW[cfg.bow](p1, p2);
+  const bowObj = BLENDER_BOWS.has(cfg.bow)
+    ? makeBlenderSlot('bow_' + cfg.bow, {c1: p1, c2: p2, fallback: BOW[cfg.bow] ? BOW[cfg.bow](p1, p2) : null})
+    : (BOW[cfg.bow] && BOW[cfg.bow](p1, p2));
   if (bowObj && S.bow) {
     const bowMount = new THREE.Group();
     bowMount.position.set(S.bow.x, S.bow.y, 0);
@@ -1097,22 +1154,11 @@ export function makeBoat(cfg) {
   flag.rotation.y = Math.PI;
   body.add(flag);
 
-  // 5. Sailor in matte fabric suit + life vest + snug 3D Hat Socket
+  // 5. Sculpted Blender Sailor in team-tinted suit + racing life vest + snug 3D Hat Socket
   const drv = new THREE.Group(); drv.position.set(S.driver[0], S.driver[1], 0); body.add(drv);
-  drv.add(mesh(new THREE.CapsuleGeometry(.22, .32, 6, 12), suitMat, 0, .02, 0));
-  drv.add(scl(mesh(new THREE.CylinderGeometry(.245, .25, .24, 14), vestMat, 0, .08, 0), 1, 1, 1.04));
-  for (const z of [1, -1]) {
-    drv.add(rot(mesh(new THREE.CapsuleGeometry(.068, .26, 4, 8), suitMat, .16, .12, z * .22), 0, z * -.22, -1.1));
-    drv.add(mesh(new THREE.SphereGeometry(.07, 8, 6), M.skin, .32, .05, z * .16));
-  }
-  drv.add(mesh(new THREE.SphereGeometry(.21, 18, 14), M.skin, 0, .52, 0));
-  for (const z of [1, -1]) {
-    drv.add(mesh(new THREE.SphereGeometry(.048, 8, 6), M.skin, 0, .51, z * .205));
-    drv.add(mesh(new THREE.SphereGeometry(.042, 8, 6), M.pupil, .185, .54, z * .078));
-    drv.add(mesh(new THREE.SphereGeometry(.016, 6, 6), M.white, .215, .555, z * .085));
-  }
+  drv.add(makeBlenderSlot('Sailor', {c1: suitMat, c2: vestMat}));
   const hatSocket = new THREE.Group();
-  hatSocket.position.set(0, .52, 0);
+  hatSocket.position.set(0, .54, 0);
   hatSocket.rotation.z = .04;
   hatSocket.add((HAT[cfg.hat] || HAT.helmet)(p2, spin));
   drv.add(hatSocket);
@@ -1141,6 +1187,7 @@ export function makeBoat(cfg) {
   const setTheme = name => {
     const on = name === 'night';
     p2.emissive.set(on ? cfg.c2 : '#000'); p2.emissiveIntensity = on ? .45 : 0;
+    p2Satin.emissive.set(on ? cfg.c2 : '#000'); p2Satin.emissiveIntensity = on ? .35 : 0;
     headlight.visible = on;
   };
   const activeSail = (top && top.userData.sail) || (body.userData.autoSail && body.userData.autoSail.userData.sail);

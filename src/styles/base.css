@@ -79,9 +79,16 @@ textarea.bank { width: 100%; min-height: 40vh; padding: .7em; border-radius: .5e
 .set-find-w { margin-top: auto; padding-top: .5em; border-top: 1px solid #ffffff22; }
 .set-find { font-size: .88em; padding: .4em .55em; width: 12.5em; }
 
-/* Question Bank Library & Visual Editor */
-.q-tip { font-size: .88em; opacity: .92; }
-.q-stat { font-weight: 800; font-size: 1.02em; color: #7dffb0; background: #041b2ee0; border: 1px solid #3dff8b55; padding: .35em .75em; border-radius: .6em; }
+/* Question Bank — Fast CSV Dropzone + Clean Sub-tabs */
+.q-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7em; padding: .75em 1em; border-radius: .85em;
+  background: linear-gradient(180deg, #0b2d4d, #051a2e); border: 2px dashed #3de7ff88; transition: border-color .15s, background .15s; }
+.q-drop.over { border-color: #3dff8b; background: #0c3b2c; box-shadow: 0 0 18px #3dff8b44; }
+.q-drop-main { display: flex; flex-wrap: wrap; align-items: center; gap: .8em; }
+.q-drop-info { display: flex; flex-direction: column; gap: .2em; }
+.q-drop-info b { font-size: .98em; color: #fff; }
+.q-drop-stat { display: flex; flex-wrap: wrap; gap: .45em .8em; font-size: .88em; font-weight: 800; }
+.q-drop-stat .q-ok { color: #7dffb0; }
+.q-drop-acts { display: flex; flex-wrap: wrap; gap: .45em; }
 .q-cur-badge { color: #ffd23a; }
 .qlib { display: flex; flex-direction: column; gap: .55em; padding: .65em .9em .8em; }
 .qlib-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6em; }
